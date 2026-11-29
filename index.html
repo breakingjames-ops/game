@@ -298,6 +298,16 @@
       }
     }
 
+    function advanceParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
     /* =========================================================================
        MODULE 4: PRESETS
        ========================================================================= */
@@ -492,13 +502,6 @@
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= p.decay;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.life;
         ctx.beginPath();
@@ -692,6 +695,7 @@
       if (!state.paused) {
         const subDt = DT / SUB_STEPS;
         for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+        advanceParticles();
       }
 
       draw();

@@ -1,3 +1,4 @@
+# Inactive reference. The upload step includes the whole checkout, including documentation and tasks.
 name: Deploy Astralis to GitHub Pages
 
 on:

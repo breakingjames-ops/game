@@ -1,9 +1,9 @@
 # Astralis Architecture Specification
 
 ## 1. Engine Core
-- **Integration**: Sub-stepped Velocity Verlet ($dt = 0.016$, $N_{\text{substeps}} = 4$).
-- **Force Formula**: $F = G \frac{m_1 m_2}{r^2 + \epsilon^2}$ with softening parameter $\epsilon = 5.0$.
-- **World Coordinates**: Centered at `(0, 0)`. Screen projection transformed via `camera = { x, y, zoom }`.
+- **Integration.** Each running animation frame advances `DT = 0.016` simulation units in four equal Velocity Verlet substeps.
+- **Force.** For displacement $\mathbf{r}$ from body 1 to body 2, the force on body 1 is $G m_1 m_2\,\mathbf{r}/(\lVert\mathbf{r}\rVert^2+\epsilon^2)^{3/2}$. The engine uses $G=1$ and $\epsilon=5$.
+- **World coordinates.** The camera in `state.camera` maps world coordinates to screen pixels. On resize, the world origin maps to the viewport center.
 
 ## 2. Global State Schema
 ```javascript
@@ -17,16 +17,16 @@ let bodies = [
     mass: Number,
     radius: Number,
     color: String,
-    type: 'asteroid' | 'rocky' | 'gas_giant' | 'star' | 'black_hole',
+    type: 'asteroid' | 'rocky' | 'gas' | 'star' | 'black_hole',
     trail: Array<{x, y}>
   }
 ];
 ```
 
 ## 3. Strict Development Rules for AI Agents
-- All physics calculations must live inside `stepPhysics(dt)`.
-- Rendering is strictly decoupled inside `draw()`.
-- Zero memory allocations inside `stepPhysics()` and `draw()` loops (reuse typed arrays or scalar scratch variables to maintain 60 FPS).
+- `stepPhysics(subDt)` advances live bodies using `computeAccelerations()` and collision resolution. `predictTrajectory()` separately simulates a test particle for the aiming overlay.
+- `draw()` renders the bodies, trails, particles and aiming overlay.
+- The performance target is zero allocations per physics or rendering step. The current acceleration routine constructs typed arrays each call, trails append point objects, and the grid creates displacement objects. Reuse buffers or scalars when changing those paths.
 - The entire game must remain self-contained in a single file (`index.html`) without external CDN libraries.
 
 
