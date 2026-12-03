@@ -42,6 +42,16 @@
     #hud {
       position: absolute; pointer-events: none; top: 0; left: 0; width: 100%; height: 100%; z-index: 5;
     }
+
+    @media (max-width: 720px) {
+      .panel { padding: 8px 10px; }
+      #top-bar { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 8px; }
+      #top-bar select { flex: 1 1 100%; min-width: 0; }
+      #stats-bar { top: 100px; left: 8px; right: 8px; justify-content: space-between; gap: 8px; }
+      #controls { bottom: 132px; left: 8px; right: 8px; width: auto; gap: 6px; }
+      #archetypes { bottom: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 6px; }
+      .archetype-btn { flex: 1 1 80px; min-width: 0; padding: 6px 8px; }
+    }
   </style>
 </head>
 <body>
