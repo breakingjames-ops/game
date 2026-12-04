@@ -1,14 +1,14 @@
 # Astralis
 
-An interactive N-Body Orbital Gravity & Spacetime Sandbox running in a single self-contained HTML file.
+A self-contained browser sandbox for exploring softened Newtonian gravity.
 
 [Play Astralis on Cloudflare](https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/).
 
 ## Features
-- **Velocity Verlet Engine**: Stable planetary orbits with mechanical energy conservation.
-- **Warped Spacetime Grid**: Dynamic 2D Einsteinian gravity well mesh.
+- **Velocity Verlet engine.** Four substeps advance the bodies on each fixed simulation tick.
+- **Gravity grid.** The grid visualizes the bodies' gravitational pull.
 - **Slingshot Trajectory Prediction**: Preview a launch with `ESCAPE`, `IMPACT` or `TRAJECTORY` when the preview reaches its time horizon.
-- **Collision Dynamics**: Momentum-conserving mergers or explosive debris fragmentation.
+- **Collisions.** Merge mode combines mass and linear momentum. Shatter mode removes the colliding bodies and draws debris.
 - **Presets**: Binary Star Dance, Solar System, Figure-8 Choreography, Black Hole Accretion, and Chaos Cluster.
 
 ## Controls
@@ -42,6 +42,7 @@ To roll back, revert the dedicated branch's latest release commit to restore the
 ## Project documentation
 
 - [Architecture](ARCHITECTURE.md) explains the sandbox's components and constraints.
+- [Feature assignments](tasks/feature-assignments.md) describe branch experiments.
 - [Original scaffolding brief](SOURCE.md) records the starting requirements.
 - [Deployment reference](tasks/deploy-reference.yml) is an example workflow kept outside the active GitHub Actions directory.
 
