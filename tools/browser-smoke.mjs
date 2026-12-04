@@ -3,7 +3,7 @@
 //   node tools/browser-smoke.mjs <chrome.exe> <index.html> <scratch-dir>
 //
 // Starts headless Chrome with a throwaway profile and drives the exact local HTML file over the DevTools protocol
-// using real Input.dispatchMouseEvent / Input.dispatchKeyEvent events. One caveat is labelled below: window blur is
+// using DevTools mouse, keyboard and touch events. One caveat is labelled below: window blur is
 // a dispatched Event, not an OS focus change. Public game and synthetic bodies only; no network.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -351,6 +351,35 @@ try {
     layouts.push(await layoutAt(width, height, { help: true }));
   }
 
+  // Keep the seven phone-width touch cases from the original narrow-layout draft (Game #3).
+  const touchLayouts = [];
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  async function tap(selector) {
+    const { x, y, hit } = await centerOf(selector);
+    assert.ok(hit, `${selector} is covered at its touch target`);
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [601, 720], [641, 720], [681, 720], [720, 720]]) {
+    await layoutAt(width, height);
+    await tap('#btn-shatter');
+    assert.equal(await page('state.collisionMode'), 'shatter', `collision mode at ${width}px`);
+    await tap('.archetype-btn[data-type="rocky"]');
+    assert.equal(await page('state.selectedArchetype'), 'rocky', `archetype at ${width}px`);
+    const wasPaused = await paused();
+    await tap('#btn-pause');
+    assert.equal(await paused(), !wasPaused, `pause at ${width}px`);
+    await tap('#btn-pause');
+    assert.equal(await paused(), wasPaused, `resume at ${width}px`);
+    await tap('#btn-merge');
+    assert.equal(await page('state.collisionMode'), 'merge', `collision reset at ${width}px`);
+    await tap('.archetype-btn[data-type="asteroid"]');
+    assert.equal(await page('state.selectedArchetype'), 'asteroid', `archetype reset at ${width}px`);
+    assert.equal(await page("document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id"), 'canvas');
+    touchLayouts.push({ width, height, result: 'PASS' });
+  }
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
   // Resize round trip: layout stays reachable, canvas follows, the body count is preserved and a drag in flight is dropped.
   await layoutAt(1280, 720);
   const resize = [];
@@ -372,7 +401,7 @@ try {
       chrome: version.product, userAgent: version.userAgent, host: `${os.platform()} ${os.release()} ${os.arch()}`,
       cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, node: process.version, headless: 'new',
     },
-    binary, chaos, pauseResume: 'PASS', input, presets, buttons, timing, resize, layouts, pageErrors, consoleErrors,
+    binary, chaos, pauseResume: 'PASS', input, presets, buttons, timing, resize, layouts, touchLayouts, pageErrors, consoleErrors,
     notChecked: ['physical Chromebook hardware or touchpad', 'real OS-level window blur', 'hosted Pages release'],
     elapsedMs: performance.now() - start,
   }, null, 2));

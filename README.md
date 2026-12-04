@@ -23,7 +23,7 @@ Open `index.html` in any modern web browser. No installation or external depende
 
 ## Tests
 - `node --test tests/physics.test.mjs` (Node 22+): deterministic physics and input-handling tests against the real inline script.
-- `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with real DevTools mouse/keyboard events; sweeps every preset and button, window sizes from 320 px phones to 1366×768, resize, and reports RAF frame timing for Binary, Chaos and a 150-body synthetic stress case. Frame timing is report-only and is not a device benchmark. Window blur is a dispatched event, not an OS focus change. No physical Chromebook has been tested.
+- `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with DevTools mouse, keyboard and touch input. It exercises every preset and button, window sizes from 320 px phones to 1366×768, resizing, and seven narrow-width touch layouts. It reports frame timing for Binary, Chaos and a 150-body synthetic stress case. Window blur and touch are emulated. Physical Chromebook behavior and device performance still require hardware testing.
 
 ## Manual release
 
