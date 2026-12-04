@@ -42,6 +42,16 @@
     #hud {
       position: absolute; pointer-events: none; top: 0; left: 0; width: 100%; height: 100%; z-index: 5;
     }
+
+    @media (max-width: 720px) {
+      .panel { padding: 8px 10px; }
+      #top-bar { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 8px; }
+      #top-bar select { flex: 1 1 100%; min-width: 0; }
+      #stats-bar { top: 100px; left: 8px; right: 8px; justify-content: space-between; gap: 8px; }
+      #controls { bottom: 132px; left: 8px; right: 8px; width: auto; gap: 6px; }
+      #archetypes { bottom: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 6px; }
+      .archetype-btn { flex: 1 1 80px; min-width: 0; padding: 6px 8px; }
+    }
   </style>
 </head>
 <body>
@@ -187,10 +197,26 @@
     /* =========================================================================
        MODULE 3: PHYSICS ENGINE (VELOCITY VERLET)
        ========================================================================= */
+    // Reused acceleration storage: grows only when more capacity is needed.
+    // Entries at or beyond the active count are kept zeroed (no stale data).
+    let accCapacity = 0;
+    let accActive = 0;
+    let accX = new Float64Array(0);
+    let accY = new Float64Array(0);
+
     function computeAccelerations(bodyList) {
       const n = bodyList.length;
-      const ax = new Float64Array(n);
-      const ay = new Float64Array(n);
+      if (n > accCapacity) {
+        accCapacity = Math.max(n, accCapacity * 2, 16);
+        accX = new Float64Array(accCapacity);
+        accY = new Float64Array(accCapacity);
+      } else {
+        accX.fill(0, 0, Math.max(n, accActive));
+        accY.fill(0, 0, Math.max(n, accActive));
+      }
+      accActive = n;
+      const ax = accX;
+      const ay = accY;
 
       for (let i = 0; i < n; i++) {
         const bi = bodyList[i];
@@ -211,18 +237,18 @@
           ay[j] -= fy / bj.mass;
         }
       }
-      return { ax, ay };
     }
 
     function stepPhysics(subDt) {
       if (bodies.length === 0) return;
 
-      const { ax: ax1, ay: ay1 } = computeAccelerations(bodies);
+      // The first half-kick consumes accX/accY before they are recomputed below.
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax1[i] * subDt;
-        b.vy += 0.5 * ay1[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
         b.x += b.vx * subDt;
         b.y += b.vy * subDt;
 
@@ -232,15 +258,21 @@
         }
       }
 
-      const { ax: ax2, ay: ay2 } = computeAccelerations(bodies);
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax2[i] * subDt;
-        b.vy += 0.5 * ay2[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
       }
 
       resolveCollisions();
+    }
+
+    // Shared geometric overlap rule (no softening): separation < 0.8 * (r1 + r2).
+    function isOverlapping(distSqGeometric, r1, r2) {
+      const threshold = (r1 + r2) * 0.8;
+      return distSqGeometric < threshold * threshold;
     }
 
     function resolveCollisions() {
@@ -250,9 +282,8 @@
           const b2 = bodies[j];
           const dx = b2.x - b1.x;
           const dy = b2.y - b1.y;
-          const dist = Math.hypot(dx, dy);
 
-          if (dist < (b1.radius + b2.radius) * 0.8) {
+          if (isOverlapping(dx * dx + dy * dy, b1.radius, b2.radius)) {
             handleCollision(i, j);
             return;
           }
@@ -295,6 +326,16 @@
           life: 1.0,
           decay: Math.random() * 0.03 + 0.015
         });
+      }
+    }
+
+    function advanceParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
       }
     }
 
@@ -374,20 +415,21 @@
       const stepDt = 0.12;
       const path = [];
       let x = startX, y = startY, curVx = vx, curVy = vy;
-      let status = "BOUND ORBIT";
+      let status = "TRAJECTORY";
 
       for (let s = 0; s < simSteps; s++) {
         let ax = 0, ay = 0;
         for (let b of bodies) {
           const dx = b.x - x;
           const dy = b.y - y;
-          const dSq = dx * dx + dy * dy + SOFTENING * SOFTENING;
-          const d = Math.sqrt(dSq);
-          if (d < b.radius + radius) {
+          const geoSq = dx * dx + dy * dy;
+          if (isOverlapping(geoSq, b.radius, radius)) {
             status = "IMPACT";
             path.push({ x, y });
             return { path, status };
           }
+          const dSq = geoSq + SOFTENING * SOFTENING;
+          const d = Math.sqrt(dSq);
           const f = (G * b.mass) / dSq;
           ax += (f * dx) / d;
           ay += (f * dy) / d;
@@ -492,13 +534,6 @@
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= p.decay;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.life;
         ctx.beginPath();
@@ -639,9 +674,11 @@
       state.paused = !state.paused;
       e.target.innerText = state.paused ? "Play" : "Pause";
       e.target.classList.toggle("active", state.paused);
+      accumulatedMs = 0;
+      lastTime = null;
     };
 
-    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; };
+    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
 
     document.getElementById("btn-merge").onclick = (e) => {
       state.collisionMode = "merge";
@@ -679,19 +716,39 @@
       };
     });
 
-    document.getElementById("preset-select").onchange = (e) => loadPreset(e.target.value);
+    document.getElementById("preset-select").onchange = (e) => {
+      loadPreset(e.target.value);
+      accumulatedMs = 0;
+    };
 
     /* =========================================================================
        MAIN LOOP
        ========================================================================= */
-    let lastTime = performance.now();
+    const FRAME_STEP_MS = DT * 1000;
+    const MAX_FRAME_MS = 100;
+    let lastTime = null;
+    let accumulatedMs = 0;
     let frameCount = 0;
-    let fpsTime = lastTime;
+    let fpsTime = null;
 
     function loop(now) {
-      if (!state.paused) {
+      if (lastTime === null) lastTime = now;
+      if (fpsTime === null) fpsTime = now;
+
+      if (state.paused) {
+        lastTime = now;
+        accumulatedMs = 0;
+      } else {
+        const elapsed = Math.min(Math.max(now - lastTime, 0), MAX_FRAME_MS);
+        lastTime = now;
+        accumulatedMs += elapsed;
+
         const subDt = DT / SUB_STEPS;
-        for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+        while (accumulatedMs >= FRAME_STEP_MS) {
+          for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+          advanceParticles();
+          accumulatedMs -= FRAME_STEP_MS;
+        }
       }
 
       draw();
