@@ -681,12 +681,12 @@ test("report-only: relative energy drift of binary and solar presets over 3000 f
  * Trajectory prediction
  * ------------------------------------------------------------------------- */
 
-test("predictTrajectory: no bodies -> straight line, 220 finite points, stepDt 0.12, BOUND ORBIT label", () => {
+test("predictTrajectory: no bodies -> straight line, 220 finite points, stepDt 0.12, neutral TRAJECTORY label", () => {
   const h = createHarness();
   h.setBodies([]);
   const { path, status } = h.predict(10, -20, 2, 1, 1, 1);
   assert.equal(path.length, 220);
-  assert.equal(status, "BOUND ORBIT"); // default label when neither impact nor escape occurs
+  assert.equal(status, "TRAJECTORY"); // horizon exhausted: no impact/escape observed, no orbit claim
   path.forEach((p, k) => {
     assertClose(p.x, 10 + 2 * 0.12 * (k + 1), 1e-9, `x[${k}]`);
     assertClose(p.y, -20 + 1 * 0.12 * (k + 1), 1e-9, `y[${k}]`);
@@ -727,7 +727,7 @@ test("predictTrajectory: finite points and valid status for every preset and sev
     const before = JSON.stringify(h.bodies());
     for (const [x, y, vx, vy] of launches) {
       const { path, status } = h.predict(x, y, vx, vy, 10, 5);
-      assert.ok(["BOUND ORBIT", "ESCAPE", "IMPACT"].includes(status), `${name}: status ${status}`);
+      assert.ok(["TRAJECTORY", "ESCAPE", "IMPACT"].includes(status), `${name}: status ${status}`);
       assert.ok(path.length >= 1 && path.length <= 220, `${name}: path length ${path.length}`);
       for (const p of path) {
         assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y), `${name}: non-finite point ${JSON.stringify(p)}`);
@@ -762,11 +762,57 @@ test("loop: one callback advances SUB_STEPS substeps (matches frames(1)); paused
  * Allocation (report-only characterization; not a pass/fail target)
  * ------------------------------------------------------------------------- */
 
-test("report-only: Float64Array allocations per stepPhysics call (ARCHITECTURE.md asks for zero)", (t) => {
+test("allocation: warmed stepPhysics constructs zero Float64Arrays over repeated same-size steps", () => {
   const h = createHarness();
   h.setState("state.showTrails = false;");
   h.setBodies([h.body({ x: -50, mass: 10 }), h.body({ x: 50, mass: 10 })]);
-  const perCall = h.countFloat64Allocations("stepPhysics(0.004);");
-  assert.ok(Number.isInteger(perCall) && perCall >= 0);
-  t.diagnostic(`Float64Array constructions in one stepPhysics call with 2 bodies: ${perCall}`);
+  h.stepSub(0.004); // warm storage outside instrumentation
+  const count = h.countFloat64Allocations("for (let i = 0; i < 50; i++) stepPhysics(0.004);");
+  assert.equal(count, 0);
+});
+
+test("allocation: growth is one-time; shrink leaves no stale acceleration entries", () => {
+  const h = createHarness();
+  h.setState("state.showTrails = false;");
+  const far = (n) =>
+    Array.from({ length: n }, (_, i) => h.body({ x: i * 1000, y: (i % 2) * 700, mass: 5 + i }));
+  h.setBodies(far(3));
+  h.stepSub(0.004);
+  h.setBodies(far(40)); // growth beyond warmed capacity
+  assert.ok(h.countFloat64Allocations("stepPhysics(0.004);") <= 4, "growth allocates at most once");
+  assert.equal(h.countFloat64Allocations("for (let i = 0; i < 20; i++) stepPhysics(0.004);"), 0);
+
+  // Shrink: a lone body must feel no force from stale entries of earlier larger runs.
+  h.setBodies([h.body({ vx: 2, vy: -1, mass: 5 })]);
+  h.stepSub(0.5, 3);
+  const [b] = h.bodies();
+  assert.equal(b.vx, 2);
+  assert.equal(b.vy, -1);
+  // Shrunk pair matches a fresh harness exactly.
+  const pair = (hh) => [hh.body({ id: 1, x: -50, mass: 10 }), hh.body({ id: 2, x: 50, mass: 20 })];
+  h.setBodies(pair(h));
+  h.stepSub(0.004, 5);
+  const fresh = createHarness();
+  fresh.setState("state.showTrails = false;");
+  fresh.setBodies(pair(fresh));
+  fresh.stepSub(0.004, 5);
+  assert.equal(JSON.stringify(h.bodies()), JSON.stringify(fresh.bodies()));
+});
+
+test("predictTrajectory: radius-1 launch centred on radius-1 body is an immediate IMPACT despite softening", () => {
+  const h = createHarness();
+  h.setBodies([h.body({ x: 0, y: 0, mass: 1, radius: 1 })]);
+  const { path, status } = h.predict(0, 0, 0, 0, 1, 1);
+  assert.equal(status, "IMPACT");
+  assert.equal(path.length, 1);
+});
+
+test("predictTrajectory: collision threshold is 0.8*(r1+r2) on geometric separation", () => {
+  const h = createHarness();
+  h.setBodies([h.body({ x: 0, y: 0, mass: 1, radius: 1 })]);
+  // threshold 1.6: just inside flags immediately, just outside does not.
+  assert.equal(h.predict(1.59, 0, 0, 0, 1, 1).status, "IMPACT");
+  const out = h.predict(1.61, 0, 0, 0, 1, 1);
+  assert.ok(out.path.length > 1 || out.status !== "IMPACT", "outside point must not be flagged on first step");
+  assert.notEqual(out.path.length, 1);
 });

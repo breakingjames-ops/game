@@ -187,10 +187,26 @@
     /* =========================================================================
        MODULE 3: PHYSICS ENGINE (VELOCITY VERLET)
        ========================================================================= */
+    // Reused acceleration storage: grows only when more capacity is needed.
+    // Entries at or beyond the active count are kept zeroed (no stale data).
+    let accCapacity = 0;
+    let accActive = 0;
+    let accX = new Float64Array(0);
+    let accY = new Float64Array(0);
+
     function computeAccelerations(bodyList) {
       const n = bodyList.length;
-      const ax = new Float64Array(n);
-      const ay = new Float64Array(n);
+      if (n > accCapacity) {
+        accCapacity = Math.max(n, accCapacity * 2, 16);
+        accX = new Float64Array(accCapacity);
+        accY = new Float64Array(accCapacity);
+      } else {
+        accX.fill(0, 0, Math.max(n, accActive));
+        accY.fill(0, 0, Math.max(n, accActive));
+      }
+      accActive = n;
+      const ax = accX;
+      const ay = accY;
 
       for (let i = 0; i < n; i++) {
         const bi = bodyList[i];
@@ -211,18 +227,18 @@
           ay[j] -= fy / bj.mass;
         }
       }
-      return { ax, ay };
     }
 
     function stepPhysics(subDt) {
       if (bodies.length === 0) return;
 
-      const { ax: ax1, ay: ay1 } = computeAccelerations(bodies);
+      // The first half-kick consumes accX/accY before they are recomputed below.
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax1[i] * subDt;
-        b.vy += 0.5 * ay1[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
         b.x += b.vx * subDt;
         b.y += b.vy * subDt;
 
@@ -232,15 +248,21 @@
         }
       }
 
-      const { ax: ax2, ay: ay2 } = computeAccelerations(bodies);
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax2[i] * subDt;
-        b.vy += 0.5 * ay2[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
       }
 
       resolveCollisions();
+    }
+
+    // Shared geometric overlap rule (no softening): separation < 0.8 * (r1 + r2).
+    function isOverlapping(distSqGeometric, r1, r2) {
+      const threshold = (r1 + r2) * 0.8;
+      return distSqGeometric < threshold * threshold;
     }
 
     function resolveCollisions() {
@@ -250,9 +272,8 @@
           const b2 = bodies[j];
           const dx = b2.x - b1.x;
           const dy = b2.y - b1.y;
-          const dist = Math.hypot(dx, dy);
 
-          if (dist < (b1.radius + b2.radius) * 0.8) {
+          if (isOverlapping(dx * dx + dy * dy, b1.radius, b2.radius)) {
             handleCollision(i, j);
             return;
           }
@@ -374,20 +395,21 @@
       const stepDt = 0.12;
       const path = [];
       let x = startX, y = startY, curVx = vx, curVy = vy;
-      let status = "BOUND ORBIT";
+      let status = "TRAJECTORY";
 
       for (let s = 0; s < simSteps; s++) {
         let ax = 0, ay = 0;
         for (let b of bodies) {
           const dx = b.x - x;
           const dy = b.y - y;
-          const dSq = dx * dx + dy * dy + SOFTENING * SOFTENING;
-          const d = Math.sqrt(dSq);
-          if (d < b.radius + radius) {
+          const geoSq = dx * dx + dy * dy;
+          if (isOverlapping(geoSq, b.radius, radius)) {
             status = "IMPACT";
             path.push({ x, y });
             return { path, status };
           }
+          const dSq = geoSq + SOFTENING * SOFTENING;
+          const d = Math.sqrt(dSq);
           const f = (G * b.mass) / dSq;
           ax += (f * dx) / d;
           ay += (f * dy) / d;
