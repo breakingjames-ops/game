@@ -5,15 +5,32 @@ An interactive N-Body Orbital Gravity & Spacetime Sandbox running in a single se
 ## Features
 - **Velocity Verlet Engine**: Stable planetary orbits with mechanical energy conservation.
 - **Warped Spacetime Grid**: Dynamic 2D Einsteinian gravity well mesh.
-- **Slingshot Trajectory Prediction**: Real-time forward numerical integration with orbital classification (`BOUND`, `ESCAPE`, `IMPACT`).
+- **Slingshot Trajectory Prediction**: Preview a launch with `ESCAPE`, `IMPACT` or `TRAJECTORY` when the preview reaches its time horizon.
 - **Collision Dynamics**: Momentum-conserving mergers or explosive debris fragmentation.
 - **Presets**: Binary Star Dance, Solar System, Figure-8 Choreography, Black Hole Accretion, and Chaos Cluster.
+
+## Controls
+Mouse and keyboard (the in-app **?** button shows the same summary):
+- **Drag** on empty space and release to launch the selected body; the dashed line previews the path. **Esc** cancels the launch, as does the window losing focus.
+- **Right-drag** pans. **Mouse wheel** or two-finger touchpad scroll zooms. Wheel and right-button activity over the menus never affects the canvas. Ctrl/Cmd+wheel is left to the browser.
+- **Space** pauses or resumes when the canvas or page has focus. When a button or menu is focused, Space, Enter and arrow keys keep their normal behavior. Held-key repeats and Ctrl/Alt/Meta/Shift combinations are ignored.
+- **Tab** moves between controls with a visible focus ring; the canvas is focusable too.
 
 ## Running Locally
 Open `index.html` in any modern web browser. No installation or external dependencies required.
 
+## Tests
+- `node --test tests/physics.test.mjs` (Node 22+): deterministic physics and input-handling tests against the real inline script.
+- `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with real DevTools mouse/keyboard events; sweeps every preset and button, window sizes from 320 px phones to 1366×768, resize, and reports RAF frame timing for Binary, Chaos and a 150-body synthetic stress case. Frame timing is report-only and is not a device benchmark. Window blur is a dispatched event, not an OS focus change. No physical Chromebook has been tested.
+
+## Manual release
+
+The release operator pins the independently reviewed source commit and publishes its exact `index.html` to the dedicated `gh-pages` branch with `.nojekyll` and a `build-info.json` receipt. The receipt identifies the source commit and the SHA-256 of the published HTML. Source branches and pull requests do not trigger a release. Verify the HTTPS URL in a fresh Chrome profile and compare the served HTML hash with the receipt. Record both the source and Pages commit in [Game #6](https://github.com/breakingjames-ops/game/issues/6).
+
+To roll back, revert the dedicated branch's latest release commit to restore the previous verified artifact, then verify its receipt and served bytes. Unpublish the site from GitHub Pages settings if there is no previous release. The optional [workflow reference](tasks/deploy-reference.yml) remains inactive.
+
 
 
 ## Project status
-This baseline comes from the supplied source document; features and architecture constraints have not yet been independently verified. The proposed relativistic task is a future experiment, not a claim of scientific accuracy. The Pages workflow in `tasks/deploy-reference.yml` is a reference only; deployment is not enabled.
+The [physics audit](tasks/physics-audit.md) reports the deterministic simulation checks and their limits. The [Chromebook playability issue](https://github.com/breakingjames-ops/game/issues/6) tracks browser, release and physical-device evidence. The [relativistic task](tasks/task-01-relativistic-waves.md) remains an experiment.
 

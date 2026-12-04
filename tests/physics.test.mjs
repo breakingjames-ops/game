@@ -75,6 +75,7 @@ function createHarness({ seed = 12345 } = {}) {
   const rafCallbacks = [];
   const tones = [];
   const elements = new Map();
+  const listeners = new Map();
   const canvasCtx = makeCanvasContextStub();
 
   function element(id) {
@@ -84,9 +85,12 @@ function createHarness({ seed = 12345 } = {}) {
         width: 0,
         height: 0,
         innerText: "",
+        hidden: id === "help-panel",
         dataset: {},
         onclick: null,
         onchange: null,
+        setAttribute() {},
+        focus() {},
         classList: { add() {}, remove() {}, toggle() {} },
         closest() {
           return null;
@@ -106,7 +110,14 @@ function createHarness({ seed = 12345 } = {}) {
         return [];
       },
     },
-    window: { innerWidth: 1280, innerHeight: 720, addEventListener() {} },
+    window: {
+      innerWidth: 1280,
+      innerHeight: 720,
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+    },
     performance: {
       now() {
         return 0;
@@ -137,6 +148,29 @@ function createHarness({ seed = 12345 } = {}) {
     },
     get rafCount() {
       return rafCallbacks.length;
+    },
+    // Dispatch a synthetic window event to the page's own listeners.
+    fire(type, props = {}) {
+      const event = {
+        type,
+        target: null,
+        defaultPrevented: false,
+        preventDefault() {
+          this.defaultPrevented = true;
+        },
+        ...props,
+      };
+      for (const fn of listeners.get(type) ?? []) fn(event);
+      return event;
+    },
+    // Synthetic event target; `interactive` makes closest() report a focusable control.
+    target({ interactive = false, panel = false } = {}) {
+      return {
+        closest(selector) {
+          if (selector === ".panel") return panel ? {} : null;
+          return interactive ? {} : null;
+        },
+      };
     },
     callRaf(index = rafCallbacks.length - 1, now = 0) {
       rafCallbacks[index](now);
@@ -281,7 +315,7 @@ test("harness: page script loads in the VM with mocks; default preset is binary"
 });
 
 test("harness: preset <select> options match the presets the tests cover", () => {
-  const select = HTML.match(/<select id="preset-select">([\s\S]*?)<\/select>/);
+  const select = HTML.match(/<select id="preset-select"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(select, "preset-select not found");
   const values = [...select[1].matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(values, PRESETS.map(([name]) => name));
@@ -888,6 +922,105 @@ test("audit control: exact fixed-step boundaries are independent of RAF cadence"
       assert.equal(h.bodies()[0].y, wanted.bodies()[0].y, `elapsed ${elapsed} ms at ${hz} Hz`);
     }
   }
+});
+
+/* ------------------------------------------------------------------------- *
+ * Input handling: blur/Escape cancel, Space, wheel, and menu isolation
+ * ------------------------------------------------------------------------- */
+
+function press(h, x, y, props = {}) {
+  return h.fire("mousedown", { target: h.target(), button: 0, buttons: 1, clientX: x, clientY: y, ...props });
+}
+function release(h, x, y, props = {}) {
+  return h.fire("mouseup", { target: h.target(), button: 0, buttons: 0, clientX: x, clientY: y, ...props });
+}
+
+test("input: blur mid-drag cancels the launch; a late mouseup adds nothing; a fresh drag launches exactly one body", () => {
+  const h = createHarness();
+  assert.equal(h.bodies().length, 3);
+  press(h, 400, 300);
+  assert.equal(h.run("state.isDragging"), true);
+  h.fire("blur");
+  assert.equal(h.run("state.isDragging"), false);
+  release(h, 450, 300);
+  assert.equal(h.bodies().length, 3, "release after blur must not launch");
+  press(h, 400, 300);
+  h.fire("mousemove", { target: h.target(), buttons: 1, clientX: 380, clientY: 300 });
+  release(h, 380, 300);
+  assert.equal(h.bodies().length, 4, "fresh drag launches exactly one body");
+});
+
+test("input: Escape cancels an in-progress launch or pan without committing", () => {
+  const h = createHarness();
+  press(h, 400, 300);
+  const esc = h.fire("keydown", { target: h.target(), key: "Escape" });
+  assert.equal(esc.defaultPrevented, true);
+  release(h, 450, 300);
+  assert.equal(h.bodies().length, 3);
+
+  const before = h.run("state.camera.x");
+  h.fire("mousedown", { target: h.target(), button: 2, buttons: 2, clientX: 100, clientY: 100 });
+  h.fire("mousemove", { target: h.target(), buttons: 2, clientX: 160, clientY: 100 });
+  assert.equal(h.run("state.camera.x"), before + 60);
+  h.fire("keydown", { target: h.target(), key: "Escape" });
+  h.fire("mousemove", { target: h.target(), buttons: 2, clientX: 300, clientY: 100 });
+  assert.equal(h.run("state.camera.x"), before + 60, "pan stops after Escape");
+});
+
+test("input: a mousemove reporting no pressed button cancels a stuck drag and pan", () => {
+  const h = createHarness();
+  press(h, 10, 10);
+  h.fire("mousemove", { target: h.target(), buttons: 0, clientX: 20, clientY: 20 });
+  assert.equal(h.run("state.isDragging"), false);
+  h.fire("mousedown", { target: h.target(), button: 2, buttons: 2, clientX: 10, clientY: 10 });
+  h.fire("mousemove", { target: h.target(), buttons: 0, clientX: 20, clientY: 20 });
+  assert.equal(h.run("state.isPanning"), false);
+});
+
+test("input: Space toggles pause once from the page, ignores repeats, and is left alone on controls and with modifiers", () => {
+  const h = createHarness();
+  const space = (props) => h.fire("keydown", { key: " ", code: "Space", ...props });
+  const ev = space({ target: h.target() });
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(h.run("state.paused"), true);
+  space({ target: h.target(), repeat: true });
+  assert.equal(h.run("state.paused"), true, "key repeat must not toggle");
+  space({ target: h.target() });
+  assert.equal(h.run("state.paused"), false);
+
+  const onButton = space({ target: h.target({ interactive: true }) });
+  assert.equal(onButton.defaultPrevented, false, "native button/select Space is not hijacked");
+  assert.equal(h.run("state.paused"), false);
+  space({ target: h.target(), ctrlKey: true });
+  space({ target: h.target(), metaKey: true });
+  space({ target: h.target(), altKey: true });
+  assert.equal(h.run("state.paused"), false, "modifier combinations are not hijacked");
+});
+
+test("input: wheel zooms from the canvas but never from a panel; ctrl-wheel is left to the browser", () => {
+  const h = createHarness();
+  const zoom = () => h.run("state.camera.zoom");
+  assert.equal(zoom(), 1);
+  const canvasWheel = h.fire("wheel", { target: h.target(), deltaY: -100, deltaMode: 0 });
+  assert.equal(canvasWheel.defaultPrevented, true);
+  assert.ok(zoom() > 1.09 && zoom() < 1.12, `one notch zooms about 1.1x, got ${zoom()}`);
+  const z = zoom();
+  h.fire("wheel", { target: h.target({ panel: true }), deltaY: -100, deltaMode: 0 });
+  assert.equal(zoom(), z, "wheel over a menu does not zoom");
+  h.fire("wheel", { target: h.target(), deltaY: -100, ctrlKey: true });
+  assert.equal(zoom(), z, "ctrl-wheel is not hijacked");
+  for (let i = 0; i < 200; i++) h.fire("wheel", { target: h.target(), deltaY: 100, deltaMode: 0 });
+  assert.equal(zoom(), 0.2, "zoom is clamped");
+});
+
+test("input: pressing or right-pressing on a panel starts no drag or pan", () => {
+  const h = createHarness();
+  h.fire("mousedown", { target: h.target({ panel: true }), button: 0, buttons: 1, clientX: 5, clientY: 5 });
+  h.fire("mousedown", { target: h.target({ panel: true }), button: 2, buttons: 2, clientX: 5, clientY: 5 });
+  assert.equal(h.run("state.isDragging"), false);
+  assert.equal(h.run("state.isPanning"), false);
+  release(h, 5, 5);
+  assert.equal(h.bodies().length, 3);
 });
 
 test("drawing while already paused cannot move or decay existing debris", () => {
