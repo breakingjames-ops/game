@@ -21,3 +21,11 @@ node tools/browser-smoke.mjs $chromeExecutable (Resolve-Path index.html) $scratc
 ```
 
 The native timeout receipt remains part of the record. Coordinator verification is complete for these cases. The installed Hydrogen review scope excludes this repository, so the requested named-model review remains pending.
+
+## Follow-up repairs
+
+The follow-up began from draft revision `9e4ed4dd365bfb92887853ca73a5d3a59edf874c`. Claude's repair `969d4563efd329346c0582ec507a19d679bcabc0` reuses acceleration arrays and aligns preview overlap with the simulation's geometric rule. A preview that reaches its horizon now says TRAJECTORY. The draft incorporates the reviewed HTML changes for paused debris and narrow controls from [#1](https://github.com/breakingjames-ops/game/pull/1) and [#3](https://github.com/breakingjames-ops/game/pull/3).
+
+Hydrogen repaired the clock to advance on elapsed browser time. The coordinator reproduced one more exact-boundary rounding error and fixed it by accumulating milliseconds. The clock clamps each RAF interval to 100 ms and discards elapsed pause time when playback resumes. Drawing can continue while paused without aging or moving debris.
+
+The old source failed four focused regressions. The final candidate passed 46 Node tests, including matched simulation at 30, 60, 120 and 144 Hz at exact frame boundaries. Chrome smoke passed for Binary, Chaos and pause/resume. All 13 controls were inside the viewport and reachable at 320×568, 390×844, 720×720 and 1280×720. The 4.474-second headless run reported zero page errors. Physical Chromebook and hosted release checks are tracked separately.

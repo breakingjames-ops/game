@@ -741,11 +741,12 @@ test("predictTrajectory: finite points and valid status for every preset and sev
  * Page loop wiring (mocked rAF; grid off to keep the draw path cheap)
  * ------------------------------------------------------------------------- */
 
-test("loop: one callback advances SUB_STEPS substeps (matches frames(1)); paused loop does not move bodies", () => {
+test("loop: 16 ms advances SUB_STEPS substeps (matches frames(1)); paused loop does not move bodies", () => {
   const a = createHarness({ seed: 5 });
   a.setState("state.showGrid = false;");
-  a.callRaf(); // runs the page's own loop(now) once, with mocked canvas
-  assert.equal(a.rafCount, 2, "loop reschedules itself");
+  a.callRaf(undefined, 0); // establish the clock without moving bodies
+  a.callRaf(undefined, 16); // one complete fixed simulation frame
+  assert.equal(a.rafCount, 3, "loop reschedules itself");
 
   const b = createHarness({ seed: 5 });
   b.frames(1);
@@ -754,12 +755,12 @@ test("loop: one callback advances SUB_STEPS substeps (matches frames(1)); paused
 
   a.setState("state.paused = true;");
   const frozen = JSON.stringify(a.bodies());
-  a.callRaf(undefined, 16);
+  a.callRaf(undefined, 32);
   assert.equal(JSON.stringify(a.bodies()), frozen);
 });
 
 /* ------------------------------------------------------------------------- *
- * Allocation (report-only characterization; not a pass/fail target)
+ * Acceleration-buffer allocation and preview overlap regressions
  * ------------------------------------------------------------------------- */
 
 test("allocation: warmed stepPhysics constructs zero Float64Arrays over repeated same-size steps", () => {
@@ -815,4 +816,88 @@ test("predictTrajectory: collision threshold is 0.8*(r1+r2) on geometric separat
   const out = h.predict(1.61, 0, 0, 0, 1, 1);
   assert.ok(out.path.length > 1 || out.status !== "IMPACT", "outside point must not be flagged on first step");
   assert.notEqual(out.path.length, 1);
+});
+
+test("equal elapsed time gives identical simulation frames at 30, 60 and 120 Hz", () => {
+  const run = hz => {
+    const h = createHarness({ seed: 42 });
+    h.setState("state.showGrid = false; state.showTrails = false;");
+    h.callRaf(undefined, 0);
+    for (let i = 1; i <= hz; i++) h.callRaf(undefined, 1000 * i / hz);
+    return h.bodies();
+  };
+  const baseline = run(60);
+  assert.notEqual(baseline[0].y, 0);
+  assert.deepEqual(run(30), baseline);
+  assert.deepEqual(run(120), baseline);
+});
+
+test("a long RAF hiatus advances only bounded simulation time", () => {
+  const h = createHarness({ seed: 9 });
+  h.setState("state.showGrid = false; state.showTrails = false;");
+  const initial = h.bodies();
+  h.callRaf(undefined, 0);
+  assert.deepEqual(h.bodies(), initial);
+  h.callRaf(undefined, 60_000);
+
+  const expected = createHarness({ seed: 9 });
+  expected.setState("state.showGrid = false; state.showTrails = false;");
+  expected.frames(6);
+  assert.deepEqual(h.bodies(), expected.bodies());
+});
+
+test("pause freezes particles and resuming drops elapsed paused time", () => {
+  const h = createHarness();
+  h.setState(`state.showGrid = false; state.showTrails = false;
+    particles = [{x: 0, y: 0, vx: 2, vy: 1, life: 1, decay: 0.1, color: "#fff"}];`);
+  h.callRaf(undefined, 0);
+  h.callRaf(undefined, 16);
+  const snapshot = () => JSON.parse(h.run("JSON.stringify(particles[0])"));
+  assert.equal(snapshot().x, 2);
+
+  const clickPause = () => h.run(`{
+    const button = document.getElementById("btn-pause");
+    button.onclick({ target: button });
+  }`);
+  clickPause();
+  h.callRaf(undefined, 32);
+  h.callRaf(undefined, 2_000);
+  assert.equal(snapshot().x, 2);
+  assertClose(snapshot().life, 0.9, 1e-12, "paused particle lifetime");
+  clickPause();
+  h.callRaf(undefined, 9_000);
+  assert.equal(snapshot().x, 2);
+  h.callRaf(undefined, 9_016);
+  assert.equal(snapshot().x, 4);
+});
+
+test("audit control: exact fixed-step boundaries are independent of RAF cadence", () => {
+  const harness = () => {
+    const h = createHarness({ seed: 42 });
+    h.setState("state.showGrid = false; state.showTrails = false;");
+    return h;
+  };
+  for (const elapsed of [48, 160, 960, 1600]) {
+    const wanted = harness();
+    wanted.frames(elapsed / 16);
+    for (const hz of [30, 60, 120, 144]) {
+      const h = harness();
+      h.callRaf(undefined, 0);
+      for (let i = 1; i * 1000 / hz < elapsed; i++) h.callRaf(undefined, i * 1000 / hz);
+      h.callRaf(undefined, elapsed);
+      assert.equal(h.bodies()[0].y, wanted.bodies()[0].y, `elapsed ${elapsed} ms at ${hz} Hz`);
+    }
+  }
+});
+
+test("drawing while already paused cannot move or decay existing debris", () => {
+  const h = createHarness();
+  h.setState(`state.paused = true; state.showGrid = false;
+    particles = [{x: 0, y: 0, vx: 2, vy: 1, life: 1, decay: 0.1, color: "#fff"}];`);
+  h.callRaf(undefined, 0);
+  h.callRaf(undefined, 16);
+  const particle = JSON.parse(h.run("JSON.stringify(particles[0])"));
+  assert.equal(particle.x, 0);
+  assert.equal(particle.y, 0);
+  assert.equal(particle.life, 1);
 });

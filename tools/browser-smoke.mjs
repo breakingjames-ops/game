@@ -88,8 +88,26 @@ try {
   assert.equal(await browserValue(`document.querySelector('#btn-pause').textContent.trim()`), 'Play');
   await browserValue(`document.querySelector('#btn-pause').click()`);
   assert.equal(await browserValue(`document.querySelector('#btn-pause').textContent.trim()`), 'Pause');
+  const layouts = [];
+  for (const [width, height] of [[320, 568], [390, 844], [720, 720], [1280, 720]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const layout = await waitFor(() => browserValue(`(() => {
+      if (innerWidth !== ${width} || innerHeight !== ${height}) return false;
+      const controls = Array.from(document.querySelectorAll('button, select'));
+      const unreachable = controls.filter(control => {
+        const rect = control.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return !rect.width || !rect.height || rect.left < 0 || rect.top < 0 ||
+          rect.right > innerWidth || rect.bottom > innerHeight || !control.contains(hit);
+      }).map(control => control.id || control.textContent.trim());
+      return { width: innerWidth, height: innerHeight, controls: controls.length, unreachable };
+    })()`), `control layout at ${width}×${height}`);
+    assert.ok(layout.controls >= 13);
+    assert.deepEqual(layout.unreachable, [], `Unreachable controls at ${width}×${height}`);
+    layouts.push(layout);
+  }
   assert.deepEqual(pageErrors, []);
-  console.log(JSON.stringify({ binary, chaos, pauseResume: 'PASS', pageErrors, elapsedMs: performance.now() - start }, null, 2));
+  console.log(JSON.stringify({ binary, chaos, pauseResume: 'PASS', layouts, pageErrors, elapsedMs: performance.now() - start }, null, 2));
   await Promise.race([send('Browser.close').catch(() => {}), delay(1000)]);
 } finally {
   socket?.close();

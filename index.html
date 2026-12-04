@@ -674,9 +674,11 @@
       state.paused = !state.paused;
       e.target.innerText = state.paused ? "Play" : "Pause";
       e.target.classList.toggle("active", state.paused);
+      accumulatedMs = 0;
+      lastTime = null;
     };
 
-    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; };
+    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
 
     document.getElementById("btn-merge").onclick = (e) => {
       state.collisionMode = "merge";
@@ -714,20 +716,39 @@
       };
     });
 
-    document.getElementById("preset-select").onchange = (e) => loadPreset(e.target.value);
+    document.getElementById("preset-select").onchange = (e) => {
+      loadPreset(e.target.value);
+      accumulatedMs = 0;
+    };
 
     /* =========================================================================
        MAIN LOOP
        ========================================================================= */
-    let lastTime = performance.now();
+    const FRAME_STEP_MS = DT * 1000;
+    const MAX_FRAME_MS = 100;
+    let lastTime = null;
+    let accumulatedMs = 0;
     let frameCount = 0;
-    let fpsTime = lastTime;
+    let fpsTime = null;
 
     function loop(now) {
-      if (!state.paused) {
+      if (lastTime === null) lastTime = now;
+      if (fpsTime === null) fpsTime = now;
+
+      if (state.paused) {
+        lastTime = now;
+        accumulatedMs = 0;
+      } else {
+        const elapsed = Math.min(Math.max(now - lastTime, 0), MAX_FRAME_MS);
+        lastTime = now;
+        accumulatedMs += elapsed;
+
         const subDt = DT / SUB_STEPS;
-        for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
-        advanceParticles();
+        while (accumulatedMs >= FRAME_STEP_MS) {
+          for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+          advanceParticles();
+          accumulatedMs -= FRAME_STEP_MS;
+        }
       }
 
       draw();
