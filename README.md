@@ -2,6 +2,8 @@
 
 An interactive N-Body Orbital Gravity & Spacetime Sandbox running in a single self-contained HTML file.
 
+[Play Astralis on Cloudflare](https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/).
+
 ## Features
 - **Velocity Verlet Engine**: Stable planetary orbits with mechanical energy conservation.
 - **Warped Spacetime Grid**: Dynamic 2D Einsteinian gravity well mesh.
@@ -25,11 +27,23 @@ Open `index.html` in any modern web browser. No installation or external depende
 
 ## Manual release
 
+### Cloudflare
+
+The public Cloudflare site uses the existing `astralis-gravity-sandbox` Worker. Publish only the exact `index.html` from an independently reviewed commit. Keep its response headers and current route. Upload a new Worker version and compare the Version URL's HTML SHA-256 with the source file before routing public traffic to it. Recheck the public URL and record the source commit, deployed version, preceding version, and served hash in [Game #6](https://github.com/breakingjames-ops/game/issues/6). To roll back, route traffic to the previously verified version and compare the public response again.
+
+### GitHub Pages
+
 The release operator pins the independently reviewed source commit and publishes its exact `index.html` to the dedicated `gh-pages` branch with `.nojekyll` and a `build-info.json` receipt. The receipt identifies the source commit and the SHA-256 of the published HTML. Source branches and pull requests do not trigger a release. Verify the HTTPS URL in a fresh Chrome profile and compare the served HTML hash with the receipt. Record both the source and Pages commit in [Game #6](https://github.com/breakingjames-ops/game/issues/6).
 
 To roll back, revert the dedicated branch's latest release commit to restore the previous verified artifact, then verify its receipt and served bytes. Unpublish the site from GitHub Pages settings if there is no previous release. The optional [workflow reference](tasks/deploy-reference.yml) remains inactive.
 
 
+
+## Project documentation
+
+- [Architecture](ARCHITECTURE.md) explains the sandbox's components and constraints.
+- [Original scaffolding brief](SOURCE.md) records the starting requirements.
+- [Deployment reference](tasks/deploy-reference.yml) is an example workflow kept outside the active GitHub Actions directory.
 
 ## Project status
 The [physics audit](tasks/physics-audit.md) reports the deterministic simulation checks and their limits. The [Chromebook playability issue](https://github.com/breakingjames-ops/game/issues/6) tracks browser, release and physical-device evidence. The [relativistic task](tasks/task-01-relativistic-waves.md) remains an experiment.
