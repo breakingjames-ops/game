@@ -345,11 +345,24 @@ try {
   await setPreset('binary');
 
   const layouts = [];
-  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [320, 568], [360, 640], [390, 844]];
+  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [320, 568], [360, 640], [390, 844],
+    [760, 720], [1100, 720]]; // 760 and 1100 px added for Game #2; each runs with help closed and open below.
   for (const [width, height] of sizes) {
     layouts.push(await layoutAt(width, height));
     layouts.push(await layoutAt(width, height, { help: true }));
   }
+  // Evidence summary for the Game #2 widths: layoutAt already asserted these, so a covered control would have thrown.
+  const game2Widths = [760, 1100].map(width => {
+    const rows = layouts.filter(layout => layout.width === width);
+    assert.deepEqual(rows.map(row => row.help), [false, true], `${width}px ran with help closed and open`);
+    return {
+      width, height: rows[0].height, helpStates: rows.map(row => row.help ? 'open' : 'closed'),
+      controls: rows.map(row => row.controls),
+      coveredControls: rows.reduce((total, row) => total + row.unreachable.length, 0),
+      canvasMatchesWindow: rows.every(row => row.canvasMatchesWindow),
+    };
+  });
+  assert.ok(game2Widths.every(row => row.coveredControls === 0), 'zero covered controls at 760 and 1100 px');
 
   // Keep the seven phone-width touch cases from the original narrow-layout draft (Game #3).
   const touchLayouts = [];
@@ -401,7 +414,7 @@ try {
       chrome: version.product, userAgent: version.userAgent, host: `${os.platform()} ${os.release()} ${os.arch()}`,
       cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, node: process.version, headless: 'new',
     },
-    binary, chaos, pauseResume: 'PASS', input, presets, buttons, timing, resize, layouts, touchLayouts, pageErrors, consoleErrors,
+    binary, chaos, pauseResume: 'PASS', input, presets, buttons, timing, resize, layouts, game2Widths, touchLayouts, pageErrors, consoleErrors,
     notChecked: ['physical Chromebook hardware or touchpad', 'real OS-level window blur', 'hosted Pages release'],
     elapsedMs: performance.now() - start,
   }, null, 2));
