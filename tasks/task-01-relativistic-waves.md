@@ -1,5 +1,7 @@
 # Task 01: Relativistic Precession & Gravitational Wave Radiation
 
+This proposal describes a future experiment. The running [simulation](../index.html) uses softened Newtonian gravity. See the [feature assignments](feature-assignments.md) for the separate branch experiments.
+
 ## Mathematical Specifications
 1. **Post-Newtonian Gravitational Correction:**
    Modify Newtonian gravity $a_N = G \frac{M}{r^2}$ with the leading-order General Relativistic correction:

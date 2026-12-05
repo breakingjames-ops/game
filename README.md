@@ -1,19 +1,51 @@
 # Astralis
 
-An interactive N-Body Orbital Gravity & Spacetime Sandbox running in a single self-contained HTML file.
+A self-contained browser sandbox for exploring softened Newtonian gravity.
+
+[Play Astralis on Cloudflare](https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/).
 
 ## Features
-- **Velocity Verlet Engine**: Stable planetary orbits with mechanical energy conservation.
-- **Warped Spacetime Grid**: Dynamic 2D Einsteinian gravity well mesh.
-- **Slingshot Trajectory Prediction**: Real-time forward numerical integration with orbital classification (`BOUND`, `ESCAPE`, `IMPACT`).
-- **Collision Dynamics**: Momentum-conserving mergers or explosive debris fragmentation.
+- **Velocity Verlet engine.** Four substeps advance the bodies on each fixed simulation tick.
+- **Gravity grid.** The grid visualizes the bodies' gravitational pull.
+- **Slingshot Trajectory Prediction**: Preview a launch with `ESCAPE`, `IMPACT` or `TRAJECTORY` when the preview reaches its time horizon.
+- **Collisions.** Merge mode combines mass and linear momentum. Shatter mode removes the colliding bodies and draws debris.
 - **Presets**: Binary Star Dance, Solar System, Figure-8 Choreography, Black Hole Accretion, and Chaos Cluster.
+
+## Controls
+Mouse and keyboard (the in-app **?** button shows the same summary):
+- **Drag** on empty space and release to launch the selected body; the dashed line previews the path. **Esc** cancels the launch, as does the window losing focus.
+- **Right-drag** pans. **Mouse wheel** or two-finger touchpad scroll zooms. Wheel and right-button activity over the menus never affects the canvas. Ctrl/Cmd+wheel is left to the browser.
+- **Space** pauses or resumes when the canvas or page has focus. When a button or menu is focused, Space, Enter and arrow keys keep their normal behavior. Held-key repeats and Ctrl/Alt/Meta/Shift combinations are ignored.
+- **Tab** moves between controls with a visible focus ring; the canvas is focusable too.
 
 ## Running Locally
 Open `index.html` in any modern web browser. No installation or external dependencies required.
 
+## Tests
+- `node --test tests/physics.test.mjs` (Node 22+): deterministic physics and input-handling tests against the real inline script.
+- `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with DevTools mouse, keyboard and touch input. It exercises every preset and button, window sizes from 320 px phones to 1366×768, resizing, and seven narrow-width touch layouts. It reports frame timing for Binary, Chaos and a 150-body synthetic stress case. Window blur and touch are emulated. Physical Chromebook behavior and device performance still require hardware testing.
 
+## Manual release
+
+### Cloudflare
+
+The public Cloudflare site uses the existing `astralis-gravity-sandbox` Worker. Publish only the exact `index.html` from an independently reviewed commit. Keep its response headers and current route. Upload a new Worker version and compare the Version URL's HTML SHA-256 with the source file before routing public traffic to it. Recheck the public URL and record the source commit, deployed version, preceding version, and served hash in [Game #6](https://github.com/breakingjames-ops/game/issues/6). To roll back, route traffic to the previously verified version and compare the public response again.
+
+### GitHub Pages
+
+The release operator pins the independently reviewed source commit and publishes its exact `index.html` to the dedicated `gh-pages` branch with `.nojekyll` and a `build-info.json` receipt. The receipt identifies the source commit and the SHA-256 of the published HTML. Source branches and pull requests do not trigger a release. Verify the HTTPS URL in a fresh Chrome profile and compare the served HTML hash with the receipt. Record both the source and Pages commit in [Game #6](https://github.com/breakingjames-ops/game/issues/6).
+
+To roll back, revert the dedicated branch's latest release commit to restore the previous verified artifact, then verify its receipt and served bytes. Unpublish the site from GitHub Pages settings if there is no previous release. The optional [workflow reference](tasks/deploy-reference.yml) remains inactive.
+
+
+
+## Project documentation
+
+- [Architecture](ARCHITECTURE.md) explains the sandbox's components and constraints.
+- [Feature assignments](tasks/feature-assignments.md) describe branch experiments.
+- [Original scaffolding brief](SOURCE.md) records the starting requirements.
+- [Deployment reference](tasks/deploy-reference.yml) is an example workflow kept outside the active GitHub Actions directory.
 
 ## Project status
-This baseline comes from the supplied source document; features and architecture constraints have not yet been independently verified. The proposed relativistic task is a future experiment, not a claim of scientific accuracy. The Pages workflow in `tasks/deploy-reference.yml` is a reference only; deployment is not enabled.
+The [physics audit](tasks/physics-audit.md) reports the deterministic simulation checks and their limits. The [Chromebook playability issue](https://github.com/breakingjames-ops/game/issues/6) tracks browser, release and physical-device evidence. The [relativistic task](tasks/task-01-relativistic-waves.md) remains an experiment.
 
