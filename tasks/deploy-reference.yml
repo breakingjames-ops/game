@@ -1,14 +1,26 @@
+# REFERENCE ONLY. This file lives under tasks/ and is NOT an active GitHub Actions workflow.
+# Nothing here is enabled: copying it to .github/workflows/ and running it are separate, owner-approved release steps.
+#
+# Manual release gates (all by the repository owner, none by a worker):
+#   1. Verified draft PR for the exact commit, with the Node tests and tools/browser-smoke.mjs evidence attached.
+#   2. Independent review of that exact head.
+#   3. With the owner's approval, install this workflow on the default branch and use the "GitHub Actions"
+#      Pages source. Dispatch from main with the exact reviewed main commit.
+#
+# Rollback: revert the release changes on main, review the resulting commit and dispatch for that commit.
+# Disabling Pages in repository settings unpublishes the site.
 name: Deploy Astralis to GitHub Pages
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: Full reviewed main commit SHA
+        required: true
+        type: string
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -16,6 +28,11 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_commit
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,15 +40,20 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage the Pages artifact (index.html only)
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          # Optional provenance sidecar; carries only the commit SHA.
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" > _site/build-info.json
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-
-

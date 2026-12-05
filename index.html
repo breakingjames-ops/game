@@ -25,9 +25,25 @@
     button, select {
       background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15);
       color: #e5e7eb; padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
-      transition: all 0.2s ease; outline: none;
+      transition: all 0.2s ease;
     }
     button:hover, select:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.3); }
+    button:focus-visible, select:focus-visible, #canvas:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    #canvas:focus-visible { outline-offset: -3px; }
+    [hidden] { display: none !important; }
+
+    #help-panel {
+      top: 72px; left: 16px; width: min(320px, calc(100vw - 32px)); max-height: calc(100vh - 255px);
+      display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, 1fr);
+      align-items: center; gap: 8px; z-index: 20; font-size: 12px; line-height: 1.5;
+    }
+    #help-panel h2 { font-size: 13px; color: #f9fafb; text-transform: uppercase; letter-spacing: 0.05em; }
+    #help-panel ul {
+      grid-row: 2; grid-column: 1 / -1; align-self: stretch; overflow-y: auto;
+      list-style: none; display: flex; flex-direction: column; gap: 4px;
+    }
+    #btn-help-close { grid-row: 1; grid-column: 2; }
+    #help-panel b { color: #f9fafb; }
     button.active { background: #3b82f6; border-color: #60a5fa; color: #fff; font-weight: 600; }
     
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
@@ -42,19 +58,58 @@
     #hud {
       position: absolute; pointer-events: none; top: 0; left: 0; width: 100%; height: 100%; z-index: 5;
     }
+
+    @media (max-width: 720px) {
+      .panel { padding: 8px 10px; }
+      #top-bar { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 8px; }
+      #top-bar select { flex: 1 1 100%; min-width: 0; }
+      #stats-bar { top: 100px; left: 8px; right: 8px; justify-content: space-between; gap: 8px; }
+      #controls { bottom: 132px; left: 8px; right: 8px; width: auto; gap: 6px; }
+      #archetypes { bottom: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 6px; }
+      .archetype-btn { flex: 1 1 80px; min-width: 0; padding: 6px 8px; }
+      #help-panel { top: 140px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 402px); }
+    }
+
+    /* Short, wider windows (landscape phones, small desktop windows): keep every panel on screen. */
+    @media (max-height: 480px) and (min-width: 481px) {
+      .panel { padding: 6px 10px; }
+      #top-bar { top: 8px; left: 8px; right: 188px; flex-wrap: nowrap; gap: 8px; }
+      #top-bar .badge { display: none; }
+      #top-bar select { flex: 1 1 auto; min-width: 0; }
+      #stats-bar { top: 8px; left: auto; right: 8px; justify-content: flex-start; gap: 8px; font-size: 11px; }
+      #controls { top: 56px; bottom: auto; left: 8px; right: auto; width: 260px; max-height: calc(100vh - 64px); overflow-y: auto; gap: 6px; }
+      #archetypes { bottom: 8px; left: auto; right: 8px; flex-wrap: nowrap; gap: 6px; }
+      .archetype-btn { flex: 0 0 auto; min-width: 60px; padding: 6px 8px; }
+      #help-panel {
+        top: 56px; left: 276px; right: auto; width: min(320px, calc(100vw - 284px));
+        max-height: calc(100vh - 124px);
+      }
+    }
   </style>
 </head>
 <body>
   <div id="top-bar" class="panel">
     <h1>Astralis</h1>
     <span class="badge">N-Body Sandbox</span>
-    <select id="preset-select">
+    <select id="preset-select" aria-label="Preset">
       <option value="binary">Preset: Binary Star Dance</option>
       <option value="solar">Preset: Inner Solar System</option>
       <option value="figure8">Preset: Figure-8 Three-Body</option>
       <option value="accretion">Preset: Black Hole Accretion</option>
       <option value="chaos">Preset: Chaos Cluster</option>
     </select>
+    <button id="btn-help" aria-expanded="false" aria-controls="help-panel" aria-label="Controls help" title="Controls help">?</button>
+  </div>
+
+  <div id="help-panel" class="panel" role="region" aria-label="Controls help" hidden>
+    <h2>Controls</h2>
+    <ul tabindex="0">
+      <li><b>Drag</b> on empty space, then release, to launch the selected body. <b>Esc</b> cancels the launch.</li>
+      <li><b>Right-drag</b> pans. <b>Mouse wheel</b> or two-finger scroll zooms.</li>
+      <li><b>Space</b> pauses or resumes when no button or menu has focus.</li>
+      <li><b>Tab</b> moves between controls. <b>Enter</b> or <b>Space</b> presses the focused button.</li>
+    </ul>
+    <button id="btn-help-close">Close</button>
   </div>
 
   <div id="stats-bar" class="panel">
@@ -111,7 +166,7 @@
     </button>
   </div>
 
-  <canvas id="canvas"></canvas>
+  <canvas id="canvas" tabindex="0" aria-label="Simulation canvas. Drag to launch a body, right-drag to pan, wheel to zoom, Space to pause."></canvas>
   <canvas id="hud"></canvas>
 
   <script>
@@ -160,6 +215,8 @@
       canvas.height = hudCanvas.height = window.innerHeight;
       state.camera.x = canvas.width / 2;
       state.camera.y = canvas.height / 2;
+      // The camera was recentred, so any in-progress gesture no longer maps to the same world point.
+      cancelPointerInteraction();
     }
     window.addEventListener("resize", resize);
     resize();
@@ -187,10 +244,26 @@
     /* =========================================================================
        MODULE 3: PHYSICS ENGINE (VELOCITY VERLET)
        ========================================================================= */
+    // Reused acceleration storage: grows only when more capacity is needed.
+    // Entries at or beyond the active count are kept zeroed (no stale data).
+    let accCapacity = 0;
+    let accActive = 0;
+    let accX = new Float64Array(0);
+    let accY = new Float64Array(0);
+
     function computeAccelerations(bodyList) {
       const n = bodyList.length;
-      const ax = new Float64Array(n);
-      const ay = new Float64Array(n);
+      if (n > accCapacity) {
+        accCapacity = Math.max(n, accCapacity * 2, 16);
+        accX = new Float64Array(accCapacity);
+        accY = new Float64Array(accCapacity);
+      } else {
+        accX.fill(0, 0, Math.max(n, accActive));
+        accY.fill(0, 0, Math.max(n, accActive));
+      }
+      accActive = n;
+      const ax = accX;
+      const ay = accY;
 
       for (let i = 0; i < n; i++) {
         const bi = bodyList[i];
@@ -211,18 +284,18 @@
           ay[j] -= fy / bj.mass;
         }
       }
-      return { ax, ay };
     }
 
     function stepPhysics(subDt) {
       if (bodies.length === 0) return;
 
-      const { ax: ax1, ay: ay1 } = computeAccelerations(bodies);
+      // The first half-kick consumes accX/accY before they are recomputed below.
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax1[i] * subDt;
-        b.vy += 0.5 * ay1[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
         b.x += b.vx * subDt;
         b.y += b.vy * subDt;
 
@@ -232,15 +305,21 @@
         }
       }
 
-      const { ax: ax2, ay: ay2 } = computeAccelerations(bodies);
+      computeAccelerations(bodies);
 
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vx += 0.5 * ax2[i] * subDt;
-        b.vy += 0.5 * ay2[i] * subDt;
+        b.vx += 0.5 * accX[i] * subDt;
+        b.vy += 0.5 * accY[i] * subDt;
       }
 
       resolveCollisions();
+    }
+
+    // Shared geometric overlap rule (no softening): separation < 0.8 * (r1 + r2).
+    function isOverlapping(distSqGeometric, r1, r2) {
+      const threshold = (r1 + r2) * 0.8;
+      return distSqGeometric < threshold * threshold;
     }
 
     function resolveCollisions() {
@@ -250,9 +329,8 @@
           const b2 = bodies[j];
           const dx = b2.x - b1.x;
           const dy = b2.y - b1.y;
-          const dist = Math.hypot(dx, dy);
 
-          if (dist < (b1.radius + b2.radius) * 0.8) {
+          if (isOverlapping(dx * dx + dy * dy, b1.radius, b2.radius)) {
             handleCollision(i, j);
             return;
           }
@@ -295,6 +373,16 @@
           life: 1.0,
           decay: Math.random() * 0.03 + 0.015
         });
+      }
+    }
+
+    function advanceParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
       }
     }
 
@@ -374,20 +462,21 @@
       const stepDt = 0.12;
       const path = [];
       let x = startX, y = startY, curVx = vx, curVy = vy;
-      let status = "BOUND ORBIT";
+      let status = "TRAJECTORY";
 
       for (let s = 0; s < simSteps; s++) {
         let ax = 0, ay = 0;
         for (let b of bodies) {
           const dx = b.x - x;
           const dy = b.y - y;
-          const dSq = dx * dx + dy * dy + SOFTENING * SOFTENING;
-          const d = Math.sqrt(dSq);
-          if (d < b.radius + radius) {
+          const geoSq = dx * dx + dy * dy;
+          if (isOverlapping(geoSq, b.radius, radius)) {
             status = "IMPACT";
             path.push({ x, y });
             return { path, status };
           }
+          const dSq = geoSq + SOFTENING * SOFTENING;
+          const d = Math.sqrt(dSq);
           const f = (G * b.mass) / dSq;
           ax += (f * dx) / d;
           ay += (f * dy) / d;
@@ -492,13 +581,6 @@
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= p.decay;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.life;
         ctx.beginPath();
@@ -581,8 +663,43 @@
     /* =========================================================================
        MODULE 7: INTERACTION & INPUT CONTROLLER
        ========================================================================= */
+    // Abandon an in-progress launch or pan without committing it, and clear the preview now.
+    function cancelPointerInteraction() {
+      state.isDragging = false;
+      state.isPanning = false;
+      hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+    }
+
+    function isInPanel(target) {
+      return !!(target && target.closest && target.closest(".panel"));
+    }
+
+    function isInteractiveTarget(target) {
+      return !!(target && target.closest && target.closest(
+        'button, select, input, textarea, a[href], summary, [role="button"], [contenteditable=""], [contenteditable="true"]'
+      ));
+    }
+
+    function togglePause() {
+      const btn = document.getElementById("btn-pause");
+      state.paused = !state.paused;
+      btn.innerText = state.paused ? "Play" : "Pause";
+      btn.classList.toggle("active", state.paused);
+      accumulatedMs = 0;
+      lastTime = null;
+    }
+
+    function setHelpOpen(open, restoreFocus) {
+      const panel = document.getElementById("help-panel");
+      const btn = document.getElementById("btn-help");
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.classList.toggle("active", open);
+      if (restoreFocus) btn.focus();
+    }
+
     window.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".panel")) return;
+      if (isInPanel(e.target)) return;
       if (e.button === 0) {
         state.isDragging = true;
         state.dragStart = { x: e.clientX, y: e.clientY };
@@ -594,6 +711,11 @@
     });
 
     window.addEventListener("mousemove", (e) => {
+      // A release we never saw (e.g. outside the window or while unfocused) must not leave a gesture stuck.
+      if (typeof e.buttons === "number") {
+        if (state.isDragging && !(e.buttons & 1)) cancelPointerInteraction();
+        if (state.isPanning && !(e.buttons & 2)) cancelPointerInteraction();
+      }
       if (state.isDragging) {
         state.dragCurrent = { x: e.clientX, y: e.clientY };
       }
@@ -630,18 +752,50 @@
 
     window.addEventListener("contextmenu", (e) => e.preventDefault());
 
-    window.addEventListener("wheel", (e) => {
-      const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-      state.camera.zoom = Math.max(0.2, Math.min(state.camera.zoom * zoomFactor, 4.0));
+    // Losing focus or visibility can swallow the matching mouseup; drop the gesture instead of committing it later.
+    window.addEventListener("blur", cancelPointerInteraction);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        if (state.isDragging || state.isPanning) {
+          cancelPointerInteraction();
+          e.preventDefault();
+        } else if (!document.getElementById("help-panel").hidden) {
+          setHelpOpen(false, true);
+          e.preventDefault();
+        }
+        return;
+      }
+      // Space pauses only from the canvas/page; focused buttons, menus and fields keep their native keys.
+      if ((e.key === " " || e.code === "Space") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        if (isInteractiveTarget(e.target)) return;
+        e.preventDefault();
+        if (!e.repeat) togglePause();
+      }
     });
 
-    document.getElementById("btn-pause").onclick = (e) => {
-      state.paused = !state.paused;
-      e.target.innerText = state.paused ? "Play" : "Pause";
-      e.target.classList.toggle("active", state.paused);
+    window.addEventListener("wheel", (e) => {
+      if (isInPanel(e.target)) return; // menus scroll natively and never zoom the canvas
+      if (e.ctrlKey || e.metaKey) return; // leave browser/OS zoom gestures alone
+      e.preventDefault();
+      let delta = e.deltaY;
+      if (e.deltaMode === 1) delta *= 16;
+      else if (e.deltaMode === 2) delta *= window.innerHeight;
+      if (!delta) return;
+      delta = Math.max(-100, Math.min(delta, 100)); // one wheel notch (100) is about the old 1.1x step
+      state.camera.zoom = Math.max(0.2, Math.min(state.camera.zoom * Math.exp(-delta * 0.001), 4.0));
+    }, { passive: false });
+
+    document.getElementById("btn-pause").onclick = () => togglePause();
+
+    document.getElementById("btn-help").onclick = () => {
+      setHelpOpen(document.getElementById("help-panel").hidden, false);
     };
 
-    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; };
+    document.getElementById("btn-help-close").onclick = () => setHelpOpen(false, true);
+
+    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
 
     document.getElementById("btn-merge").onclick = (e) => {
       state.collisionMode = "merge";
@@ -679,19 +833,39 @@
       };
     });
 
-    document.getElementById("preset-select").onchange = (e) => loadPreset(e.target.value);
+    document.getElementById("preset-select").onchange = (e) => {
+      loadPreset(e.target.value);
+      accumulatedMs = 0;
+    };
 
     /* =========================================================================
        MAIN LOOP
        ========================================================================= */
-    let lastTime = performance.now();
+    const FRAME_STEP_MS = DT * 1000;
+    const MAX_FRAME_MS = 100;
+    let lastTime = null;
+    let accumulatedMs = 0;
     let frameCount = 0;
-    let fpsTime = lastTime;
+    let fpsTime = null;
 
     function loop(now) {
-      if (!state.paused) {
+      if (lastTime === null) lastTime = now;
+      if (fpsTime === null) fpsTime = now;
+
+      if (state.paused) {
+        lastTime = now;
+        accumulatedMs = 0;
+      } else {
+        const elapsed = Math.min(Math.max(now - lastTime, 0), MAX_FRAME_MS);
+        lastTime = now;
+        accumulatedMs += elapsed;
+
         const subDt = DT / SUB_STEPS;
-        for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+        while (accumulatedMs >= FRAME_STEP_MS) {
+          for (let i = 0; i < SUB_STEPS; i++) stepPhysics(subDt);
+          advanceParticles();
+          accumulatedMs -= FRAME_STEP_MS;
+        }
       }
 
       draw();
