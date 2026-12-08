@@ -129,8 +129,8 @@
     <div class="row">
       <span>Collisions</span>
       <div class="btn-group">
-        <button id="btn-merge" class="active">Merge</button>
-        <button id="btn-shatter">Shatter</button>
+        <button id="btn-merge" class="active" aria-pressed="true">Merge</button>
+        <button id="btn-shatter" aria-pressed="false">Shatter</button>
       </div>
     </div>
     <div class="row">
@@ -144,23 +144,23 @@
   </div>
 
   <div id="archetypes" class="panel">
-    <button class="archetype-btn active" data-type="asteroid">
+    <button class="archetype-btn active" data-type="asteroid" aria-pressed="true">
       <span class="dot" style="background:#9ca3af;"></span>
       <span>Asteroid</span>
     </button>
-    <button class="archetype-btn" data-type="rocky">
+    <button class="archetype-btn" data-type="rocky" aria-pressed="false">
       <span class="dot" style="background:#38bdf8;"></span>
       <span>Rocky</span>
     </button>
-    <button class="archetype-btn" data-type="gas">
+    <button class="archetype-btn" data-type="gas" aria-pressed="false">
       <span class="dot" style="background:#fbbf24;"></span>
       <span>Gas Giant</span>
     </button>
-    <button class="archetype-btn" data-type="star">
+    <button class="archetype-btn" data-type="star" aria-pressed="false">
       <span class="dot" style="background:#f97316; box-shadow: 0 0 8px #f97316;"></span>
       <span>Star</span>
     </button>
-    <button class="archetype-btn" data-type="black_hole">
+    <button class="archetype-btn" data-type="black_hole" aria-pressed="false">
       <span class="dot" style="background:#000; border: 1px solid #a855f7; box-shadow: 0 0 8px #a855f7;"></span>
       <span>Singularity</span>
     </button>
@@ -695,6 +695,20 @@
       btn.setAttribute("aria-pressed", String(pressed));
     }
 
+    // Each group shows exactly one pressed button, derived from the group's state value.
+    function setCollisionMode(mode) {
+      state.collisionMode = mode;
+      setTogglePressed(document.getElementById("btn-merge"), state.collisionMode === "merge");
+      setTogglePressed(document.getElementById("btn-shatter"), state.collisionMode === "shatter");
+    }
+
+    function selectArchetype(type) {
+      state.selectedArchetype = type;
+      document.querySelectorAll(".archetype-btn").forEach((b) => {
+        setTogglePressed(b, b.dataset.type === state.selectedArchetype);
+      });
+    }
+
     function setHelpOpen(open, restoreFocus) {
       const panel = document.getElementById("help-panel");
       const btn = document.getElementById("btn-help");
@@ -803,17 +817,9 @@
 
     document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
 
-    document.getElementById("btn-merge").onclick = (e) => {
-      state.collisionMode = "merge";
-      e.target.classList.add("active");
-      document.getElementById("btn-shatter").classList.remove("active");
-    };
+    document.getElementById("btn-merge").onclick = () => setCollisionMode("merge");
 
-    document.getElementById("btn-shatter").onclick = (e) => {
-      state.collisionMode = "shatter";
-      e.target.classList.add("active");
-      document.getElementById("btn-merge").classList.remove("active");
-    };
+    document.getElementById("btn-shatter").onclick = () => setCollisionMode("shatter");
 
     document.getElementById("btn-grid").onclick = (e) => {
       state.showGrid = !state.showGrid;
@@ -832,11 +838,7 @@
     };
 
     document.querySelectorAll(".archetype-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".archetype-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.selectedArchetype = btn.dataset.type;
-      };
+      btn.onclick = () => selectArchetype(btn.dataset.type);
     });
 
     document.getElementById("preset-select").onchange = (e) => {

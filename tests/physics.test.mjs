@@ -39,6 +39,13 @@ const COMPILED = new vm.Script(INLINE_SOURCE, { filename: "index.html#inline-scr
 
 const VM_TIMEOUT_MS = 20000;
 
+// Archetype buttons exactly as the markup declares them (order, data-type, raw attributes).
+const ARCHETYPE_BUTTONS = [...HTML.matchAll(/<button\b([^>]*\bclass="[^"]*\barchetype-btn\b[^"]*"[^>]*)>/g)].map((m) => {
+  const type = /\bdata-type="([^"]+)"/.exec(m[1])?.[1];
+  assert.ok(type, `archetype button without data-type: ${m[1]}`);
+  return { type, id: `archetype-${type}`, attrs: m[1] };
+});
+
 /* ------------------------------------------------------------------------- *
  * Synthetic mocks and harness
  * ------------------------------------------------------------------------- */
@@ -128,11 +135,18 @@ function createHarness({ seed = 12345 } = {}) {
     return elements.get(id);
   }
 
+  // Mock archetype buttons, one per markup button, so the page wires its real handlers to them.
+  const archetypeElements = ARCHETYPE_BUTTONS.map(({ id, type }) => {
+    const el = element(id);
+    el.dataset.type = type;
+    return el;
+  });
+
   const sandbox = {
     document: {
       getElementById: element,
-      querySelectorAll() {
-        return [];
+      querySelectorAll(selector) {
+        return selector === ".archetype-btn" ? archetypeElements : [];
       },
     },
     window: {
@@ -1170,4 +1184,115 @@ test("a11y: Grid and Trails toggles still gate drawing and trail recording", () 
   h.click("btn-grid");
   assert.equal(h.run("state.showGrid"), false);
   h.callRaf(undefined, 0); // draw() with the grid hidden must not throw
+});
+
+/* ------------------------------------------------------------------------- *
+ * Collision-mode and body-archetype selections expose their pressed state
+ * ------------------------------------------------------------------------- */
+
+const COLLISION_BUTTONS = [
+  { id: "btn-merge", mode: "merge" },
+  { id: "btn-shatter", mode: "shatter" },
+];
+
+function hasActiveClass(attrs) {
+  const classAttr = /\bclass="([^"]*)"/.exec(attrs);
+  return !!classAttr && classAttr[1].split(/\s+/).includes("active");
+}
+
+// Pressed attribute of every collision and archetype button, as the page's own handlers left it.
+function pressedStates(h) {
+  return {
+    collision: COLLISION_BUTTONS.map(({ id }) => h.element(id).getAttribute("aria-pressed")),
+    archetype: ARCHETYPE_BUTTONS.map(({ id }) => h.element(id).getAttribute("aria-pressed")),
+  };
+}
+
+test("a11y: Merge and Asteroid start pressed, the other five collision/archetype buttons start unpressed", () => {
+  assert.deepEqual(
+    ARCHETYPE_BUTTONS.map((b) => b.type),
+    ["asteroid", "rocky", "gas", "star", "black_hole"],
+    "archetype buttons in markup match the archetype table"
+  );
+  const h = createHarness();
+  assert.equal(h.run("state.collisionMode"), "merge");
+  assert.equal(h.run("state.selectedArchetype"), "asteroid");
+
+  const buttons = [
+    ...COLLISION_BUTTONS.map(({ id, mode }) => ({ label: id, attrs: buttonTag(id), pressed: mode === "merge" })),
+    ...ARCHETYPE_BUTTONS.map(({ type, attrs }) => ({ label: type, attrs, pressed: type === "asteroid" })),
+  ];
+  assert.equal(buttons.length, 7);
+  for (const { label, attrs, pressed } of buttons) {
+    assert.ok(
+      attrs.includes(`aria-pressed="${pressed}"`),
+      `${label}: initial aria-pressed must be "${pressed}" in markup, got attributes:${attrs}`
+    );
+    assert.equal(hasActiveClass(attrs), pressed, `${label}: initial .active class matches the pressed state`);
+  }
+  assert.equal(buttons.filter((b) => b.pressed).length, 2);
+});
+
+test("a11y: switching collision mode keeps exactly one pressed button and leaves the archetype group alone", () => {
+  const h = createHarness();
+  const untouched = pressedStates(h).archetype;
+  assert.deepEqual(untouched, [null, null, null, null, null], "archetype handlers have not run yet");
+
+  const sequence = ["shatter", "shatter", "merge", "merge", "shatter", "merge"];
+  for (const mode of sequence) {
+    h.click(mode === "merge" ? "btn-merge" : "btn-shatter");
+    assert.equal(h.run("state.collisionMode"), mode);
+    for (const { id, mode: buttonMode } of COLLISION_BUTTONS) {
+      const pressed = buttonMode === mode;
+      assert.equal(h.element(id).getAttribute("aria-pressed"), String(pressed), `${id} after ${mode}`);
+      assert.equal(h.element(id).classList.contains("active"), pressed, `${id} .active after ${mode}`);
+    }
+    const values = pressedStates(h).collision;
+    assert.equal(values.filter((v) => v === "true").length, 1, `exactly one pressed after ${mode}`);
+    assert.deepEqual(pressedStates(h).archetype, untouched, "archetype group is untouched");
+    assert.equal(h.run("state.selectedArchetype"), "asteroid");
+  }
+});
+
+test("a11y: switching archetype keeps exactly one pressed button and leaves the collision group alone", () => {
+  const h = createHarness();
+  h.click("btn-shatter"); // a non-default collision choice that must survive archetype changes
+  const collisionBefore = pressedStates(h).collision;
+  assert.deepEqual(collisionBefore, ["false", "true"]);
+
+  const sequence = ["gas", "gas", "black_hole", "rocky", "star", "asteroid", "star"];
+  for (const type of sequence) {
+    h.click(`archetype-${type}`);
+    assert.equal(h.run("state.selectedArchetype"), type);
+    for (const { id, type: buttonType } of ARCHETYPE_BUTTONS) {
+      const pressed = buttonType === type;
+      assert.equal(h.element(id).getAttribute("aria-pressed"), String(pressed), `${id} after ${type}`);
+      assert.equal(h.element(id).classList.contains("active"), pressed, `${id} .active after ${type}`);
+    }
+    const values = pressedStates(h).archetype;
+    assert.equal(values.filter((v) => v === "true").length, 1, `exactly one pressed after ${type}`);
+    assert.deepEqual(pressedStates(h).collision, collisionBefore, "collision group is untouched");
+    assert.equal(h.run("state.collisionMode"), "shatter");
+  }
+});
+
+test("a11y: selection behaviour is intact - launches use the pressed archetype and collisions use the pressed mode", () => {
+  const h = createHarness();
+  h.click("archetype-star");
+  press(h, 400, 300);
+  release(h, 380, 300);
+  const launched = h.bodies().at(-1);
+  assert.equal(h.bodies().length, 4);
+  assert.equal(launched.type, "star");
+  assert.equal(launched.mass, 3000);
+
+  h.click("btn-shatter");
+  h.setState('state.showTrails = false;');
+  h.setBodies(overlappingPair(h));
+  h.stepSub(0);
+  assert.equal(h.bodies().length, 0, "shatter removes both bodies");
+  h.click("btn-merge");
+  h.setBodies(overlappingPair(h));
+  h.stepSub(0);
+  assert.equal(h.bodies().length, 1, "merge keeps one body");
 });
