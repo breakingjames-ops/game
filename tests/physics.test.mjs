@@ -74,12 +74,16 @@ function seedSource(seed) {
 function createHarness({ seed = 12345 } = {}) {
   const rafCallbacks = [];
   const tones = [];
+  const audioContexts = [];
   const elements = new Map();
   const listeners = new Map();
   const canvasCtx = makeCanvasContextStub();
 
   function element(id) {
     if (!elements.has(id)) {
+      // Attributes and classes are recorded so tests can observe what the page's own handlers set.
+      const attributes = new Map();
+      const classes = new Set();
       elements.set(id, {
         id,
         width: 0,
@@ -89,9 +93,30 @@ function createHarness({ seed = 12345 } = {}) {
         dataset: {},
         onclick: null,
         onchange: null,
-        setAttribute() {},
+        setAttribute(name, value) {
+          attributes.set(name, String(value));
+        },
+        getAttribute(name) {
+          return attributes.has(name) ? attributes.get(name) : null;
+        },
         focus() {},
-        classList: { add() {}, remove() {}, toggle() {} },
+        classList: {
+          add(c) {
+            classes.add(c);
+          },
+          remove(c) {
+            classes.delete(c);
+          },
+          toggle(c, force) {
+            const on = force === undefined ? !classes.has(c) : Boolean(force);
+            if (on) classes.add(c);
+            else classes.delete(c);
+            return on;
+          },
+          contains(c) {
+            return classes.has(c);
+          },
+        },
         closest() {
           return null;
         },
@@ -113,6 +138,12 @@ function createHarness({ seed = 12345 } = {}) {
     window: {
       innerWidth: 1280,
       innerHeight: 720,
+      // Synthetic AudioContext: only counts constructions (the page creates it on the Audio click gesture).
+      AudioContext: class {
+        constructor() {
+          audioContexts.push(this);
+        }
+      },
       addEventListener(type, fn) {
         if (!listeners.has(type)) listeners.set(type, []);
         listeners.get(type).push(fn);
@@ -148,6 +179,18 @@ function createHarness({ seed = 12345 } = {}) {
     },
     get rafCount() {
       return rafCallbacks.length;
+    },
+    get audioContextCount() {
+      return audioContexts.length;
+    },
+    // Host-side mock element registered under this id (the same object the page script sees).
+    element,
+    // Invoke the page's real onclick handler the way a pointer or keyboard activation reaches it.
+    click(id) {
+      run(`{
+        const button = document.getElementById(${JSON.stringify(id)});
+        button.onclick({ target: button });
+      }`);
     },
     // Dispatch a synthetic window event to the page's own listeners.
     fire(type, props = {}) {
@@ -1033,4 +1076,98 @@ test("drawing while already paused cannot move or decay existing debris", () => 
   assert.equal(particle.x, 0);
   assert.equal(particle.y, 0);
   assert.equal(particle.life, 1);
+});
+
+/* ------------------------------------------------------------------------- *
+ * Toggle buttons expose their pressed state (Grid, Trails, Audio)
+ * ------------------------------------------------------------------------- */
+
+const TOGGLES = [
+  { id: "btn-grid", stateKey: "showGrid", initial: true },
+  { id: "btn-trails", stateKey: "showTrails", initial: true },
+  { id: "btn-audio", stateKey: "audioEnabled", initial: false },
+];
+
+function buttonTag(id) {
+  const m = HTML.match(new RegExp(`<button\\s+id="${id}"([^>]*)>`));
+  assert.ok(m, `${id} not found in index.html`);
+  return m[1];
+}
+
+test("a11y: Grid and Trails start pressed, Audio starts unpressed, matching initial state and active class", () => {
+  const h = createHarness();
+  for (const { id, stateKey, initial } of TOGGLES) {
+    const attrs = buttonTag(id);
+    assert.equal(h.run(`state.${stateKey}`), initial, `${id}: initial state`);
+    assert.ok(
+      attrs.includes(`aria-pressed="${initial}"`),
+      `${id}: initial aria-pressed must be "${initial}" in markup, got attributes:${attrs}`
+    );
+    const classAttr = /\bclass="([^"]*)"/.exec(attrs);
+    const hasActive = !!classAttr && classAttr[1].split(/\s+/).includes("active");
+    assert.equal(hasActive, initial, `${id}: initial .active class matches the initial state`);
+  }
+});
+
+test("a11y: every Grid/Trails/Audio activation updates aria-pressed and .active from the same boolean", () => {
+  const h = createHarness();
+  for (const { id, stateKey, initial } of TOGGLES) {
+    const el = h.element(id);
+    assert.equal(el.getAttribute("aria-pressed"), null, `${id}: handler has not run yet`);
+    let expected = initial;
+    for (let press = 1; press <= 4; press++) {
+      h.click(id);
+      expected = !expected;
+      assert.equal(h.run(`state.${stateKey}`), expected, `${id} press ${press}: state`);
+      assert.equal(el.getAttribute("aria-pressed"), String(expected), `${id} press ${press}: aria-pressed`);
+      assert.equal(el.classList.contains("active"), expected, `${id} press ${press}: .active class`);
+    }
+  }
+});
+
+test("a11y: each toggle changes only its own state, class and aria-pressed", () => {
+  const h = createHarness();
+  h.click("btn-grid");
+  assert.equal(h.run("state.showGrid"), false);
+  assert.equal(h.run("state.showTrails"), true);
+  assert.equal(h.run("state.audioEnabled"), false);
+  assert.equal(h.element("btn-trails").getAttribute("aria-pressed"), null);
+  assert.equal(h.element("btn-audio").getAttribute("aria-pressed"), null);
+
+  h.click("btn-trails");
+  assert.equal(h.element("btn-grid").getAttribute("aria-pressed"), "false");
+  assert.equal(h.element("btn-trails").getAttribute("aria-pressed"), "false");
+  assert.equal(h.element("btn-audio").getAttribute("aria-pressed"), null);
+});
+
+test("a11y: Audio keeps its gesture behaviour - context created once on the first enabling click, reused after", () => {
+  const h = createHarness();
+  assert.equal(h.audioContextCount, 0, "no AudioContext before a user gesture");
+  h.click("btn-audio");
+  assert.equal(h.run("state.audioEnabled"), true);
+  assert.equal(h.element("btn-audio").getAttribute("aria-pressed"), "true");
+  assert.equal(h.audioContextCount, 1, "AudioContext is created on the enabling click");
+  h.click("btn-audio");
+  assert.equal(h.run("state.audioEnabled"), false);
+  assert.equal(h.element("btn-audio").getAttribute("aria-pressed"), "false");
+  assert.equal(h.audioContextCount, 1, "disabling does not create a context");
+  h.click("btn-audio");
+  assert.equal(h.run("state.audioEnabled"), true);
+  assert.equal(h.element("btn-audio").getAttribute("aria-pressed"), "true");
+  assert.equal(h.audioContextCount, 1, "the existing context is reused");
+});
+
+test("a11y: Grid and Trails toggles still gate drawing and trail recording", () => {
+  const h = createHarness();
+  h.run("Math.random = () => 0;");
+  h.setBodies([h.body({ vx: 1 })]);
+  h.click("btn-trails");
+  h.stepSub(0.004, 5);
+  assert.equal(h.bodies()[0].trail.length, 0, "Trails off records no points");
+  h.click("btn-trails");
+  h.stepSub(0.004, 5);
+  assert.equal(h.bodies()[0].trail.length, 5, "Trails on records points again");
+  h.click("btn-grid");
+  assert.equal(h.run("state.showGrid"), false);
+  h.callRaf(undefined, 0); // draw() with the grid hidden must not throw
 });
