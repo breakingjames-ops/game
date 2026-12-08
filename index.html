@@ -136,9 +136,9 @@
     <div class="row">
       <span>Visuals</span>
       <div class="btn-group">
-        <button id="btn-grid" class="active">Grid</button>
-        <button id="btn-trails" class="active">Trails</button>
-        <button id="btn-audio">Audio</button>
+        <button id="btn-grid" class="active" aria-pressed="true">Grid</button>
+        <button id="btn-trails" class="active" aria-pressed="true">Trails</button>
+        <button id="btn-audio" aria-pressed="false">Audio</button>
       </div>
     </div>
   </div>
@@ -689,6 +689,12 @@
       lastTime = null;
     }
 
+    // Visual (.active) and assistive (aria-pressed) state of a toggle button come from the same boolean.
+    function setTogglePressed(btn, pressed) {
+      btn.classList.toggle("active", pressed);
+      btn.setAttribute("aria-pressed", String(pressed));
+    }
+
     function setHelpOpen(open, restoreFocus) {
       const panel = document.getElementById("help-panel");
       const btn = document.getElementById("btn-help");
@@ -811,17 +817,17 @@
 
     document.getElementById("btn-grid").onclick = (e) => {
       state.showGrid = !state.showGrid;
-      e.target.classList.toggle("active", state.showGrid);
+      setTogglePressed(e.target, state.showGrid);
     };
 
     document.getElementById("btn-trails").onclick = (e) => {
       state.showTrails = !state.showTrails;
-      e.target.classList.toggle("active", state.showTrails);
+      setTogglePressed(e.target, state.showTrails);
     };
 
     document.getElementById("btn-audio").onclick = (e) => {
       state.audioEnabled = !state.audioEnabled;
-      e.target.classList.toggle("active", state.audioEnabled);
+      setTogglePressed(e.target, state.audioEnabled);
       if (state.audioEnabled && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     };
 
