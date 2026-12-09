@@ -4,6 +4,12 @@ A self-contained browser sandbox for exploring softened Newtonian gravity.
 
 [Play Astralis on Cloudflare](https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/).
 
+## Orbit Arcade
+
+[`arcade/index.html`](arcade/index.html) is a static catalog page that needs no JavaScript or build step. Its **Play Astralis** link is the relative path `../index.html`, so it works under a subpath and when opened locally from disk. Block Jumper is listed as not playable yet because its original build has not been supplied; it has no Play link.
+
+To add Block Jumper later, add its original build to this repository (for example under `block-jumper/`), confirm the entry page opens by itself, then replace the pending text in `arcade/index.html` with a plain `<a class="play">` link to that page's relative path (for example `../block-jumper/index.html`). Update `tests/arcade.test.mjs` in the same change. Do not add a placeholder or a runtime availability check.
+
 ## Features
 - **Velocity Verlet engine.** Four substeps advance the bodies on each fixed simulation tick.
 - **Gravity grid.** The grid visualizes the bodies' gravitational pull.
@@ -23,6 +29,7 @@ Open `index.html` in any modern web browser. No installation or external depende
 
 ## Tests
 - `node --test tests/physics.test.mjs` (Node 22+): deterministic physics and input-handling tests against the real inline script.
+- `node --test tests/arcade.test.mjs`: dependency-free checks that the Orbit Arcade catalog links to Astralis, keeps Block Jumper pending and non-interactive, and has no runtime probe.
 - `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with DevTools mouse, keyboard and touch input. It exercises every preset and button, window sizes from 320 px phones to 1366×768, resizing, and seven narrow-width touch layouts. It reports frame timing for Binary, Chaos and a 150-body synthetic stress case. Window blur and touch are emulated. Physical Chromebook behavior and device performance still require hardware testing.
 
 ## Manual release

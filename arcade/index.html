@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b1226">
+  <meta name="description" content="Orbit Arcade is a small collection of browser games: Astralis, an orbital gravity sandbox, and Block Jumper.">
+  <title>Orbit Arcade | Astralis and Block Jumper</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Browser games, no install</p>
+      <h1>Orbit Arcade</h1>
+      <p class="lead">An arcade catalog for games you can play in your browser.</p>
+    </header>
+
+    <main id="main">
+      <h2 class="visually-hidden">Games</h2>
+      <ul class="catalog">
+        <li>
+          <article class="card" data-game="astralis" data-state="ready" aria-labelledby="astralis-title">
+            <div class="art art-astralis" aria-hidden="true">
+              <span class="orbit orbit-1"><span class="body body-small"></span></span>
+              <span class="orbit orbit-2"><span class="body body-mid"></span></span>
+              <span class="orbit orbit-3"><span class="body body-small"></span></span>
+              <span class="sun"></span>
+            </div>
+            <div class="card-body">
+              <p class="status">Playable now</p>
+              <h3 id="astralis-title">Astralis</h3>
+              <p class="summary">An orbital gravity sandbox. Launch bodies, watch them collide, and try presets like Binary Star Dance and the Solar System.</p>
+              <div class="actions">
+                <a class="play" href="../index.html">Play Astralis</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="card" data-game="block-jumper" data-state="pending" aria-labelledby="block-jumper-title">
+            <div class="art art-jumper" aria-hidden="true">
+              <span class="star star-1"></span>
+              <span class="star star-2"></span>
+              <span class="star star-3"></span>
+              <span class="platform platform-1"></span>
+              <span class="platform platform-2"></span>
+              <span class="platform platform-3"></span>
+              <span class="jumper"></span>
+            </div>
+            <div class="card-body">
+              <p class="status">Not playable yet</p>
+              <h3 id="block-jumper-title">Block Jumper</h3>
+              <p class="summary">Awaiting its original build.</p>
+            </div>
+          </article>
+        </li>
+      </ul>
+    </main>
+
+    <footer class="footer">
+      <p>Everything runs in your browser. No accounts, no ads.</p>
+    </footer>
+  </div>
+</body>
+</html>
