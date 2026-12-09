@@ -4,6 +4,14 @@ A self-contained browser sandbox for exploring softened Newtonian gravity.
 
 [Play Astralis on Cloudflare](https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/).
 
+## Orbit Arcade
+
+[Open Orbit Arcade on Cloudflare](https://orbit-arcade.domsic-family-preview.workers.dev/). The catalog links to Astralis, Block Jumper, and Physarum. Block Jumper opens the existing Cloudflare game titled Coin Collector 10.3.
+
+To add a game, publish its reviewed build, verify the live page and its title, then add a card and its exact URL to `arcade/index.html`. Keep work-in-progress cards as text until their game is ready. Update `tests/arcade.test.mjs` with the new link.
+
+Run `node --test tests/arcade.test.mjs tests/physics.test.mjs` to check the catalog and Astralis. Run `node tools/build-arcade-worker.mjs` to produce the Cloudflare Worker module. Deploy that module to `orbit-arcade`. The arcade and the individual game Workers are separate releases.
+
 ## Features
 - **Velocity Verlet engine.** Four substeps advance the bodies on each fixed simulation tick.
 - **Gravity grid.** The grid visualizes the bodies' gravitational pull.
@@ -23,6 +31,7 @@ Open `index.html` in any modern web browser. No installation or external depende
 
 ## Tests
 - `node --test tests/physics.test.mjs` (Node 22+): deterministic physics and input-handling tests against the real inline script.
+- `node --test tests/arcade.test.mjs`: dependency-free checks the exact arcade links, the single Block Jumper listing, and the Cloudflare response routes.
 - `node tools/browser-smoke.mjs <chrome.exe> index.html <scratch-dir>`: headless Chrome with DevTools mouse, keyboard and touch input. It exercises every preset and button, window sizes from 320 px phones to 1366×768, resizing, and seven narrow-width touch layouts. It reports frame timing for Binary, Chaos and a 150-body synthetic stress case. Window blur and touch are emulated. Physical Chromebook behavior and device performance still require hardware testing.
 
 ## Manual release

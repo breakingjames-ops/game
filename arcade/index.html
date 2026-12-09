@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b1226">
+  <meta name="description" content="Play Astralis and Block Jumper, and explore Physarum at Orbit Arcade.">
+  <title>Orbit Arcade</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <h1>Orbit Arcade</h1>
+    </header>
+    <main>
+      <h2 class="visually-hidden">Games and simulations</h2>
+      <ul class="catalog">
+        <li>
+          <article class="card" data-game="astralis" data-state="ready" aria-labelledby="astralis-title">
+            <div class="art art-astralis" aria-hidden="true">
+              <span class="orbit orbit-1"><span class="body body-small"></span></span>
+              <span class="orbit orbit-2"><span class="body body-mid"></span></span>
+              <span class="orbit orbit-3"><span class="body body-small"></span></span>
+              <span class="sun"></span>
+            </div>
+            <div class="card-body">
+              <h3 id="astralis-title">Astralis</h3>
+              <p class="summary">Launch planets and see how gravity shapes their orbits and collisions.</p>
+              <div class="actions">
+                <a class="play" href="https://astralis-gravity-sandbox.domsic-family-preview.workers.dev/">Play Astralis</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="card" data-game="block-jumper" data-state="ready" aria-labelledby="block-jumper-title">
+            <div class="art art-coins" aria-hidden="true">
+              <span class="arcade-coin arcade-coin-left"></span>
+              <span class="arcade-coin arcade-coin-center"></span>
+              <span class="arcade-coin arcade-coin-right"></span>
+            </div>
+            <div class="card-body">
+              <h3 id="block-jumper-title">Block Jumper</h3>
+              <p class="summary">Jump between platforms and collect coins. The hosted build is titled Coin Collector 10.3.</p>
+              <div class="actions">
+                <a class="play" href="https://coin-collector-103.domsic-family-preview.workers.dev/">Play Block Jumper</a>
+              </div>
+            </div>
+          </article>
+        </li>
+        <li>
+          <article class="card" data-game="physarum" data-state="ready" aria-labelledby="physarum-title">
+            <div class="art art-physarum" aria-hidden="true"></div>
+            <div class="card-body">
+              <h3 id="physarum-title">Physarum</h3>
+              <p class="summary">Watch streams of particles leave trails that grow into a slime-mold network.</p>
+              <div class="actions">
+                <a class="play" href="https://physarum-slime-mold.domsic-family-preview.workers.dev/">Open Physarum</a>
+              </div>
+            </div>
+          </article>
+        </li>
+      </ul>
+    </main>
+  </div>
+</body>
+</html>
