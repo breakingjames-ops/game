@@ -8,7 +8,7 @@ const catalog = readFileSync(new URL('../arcade/index.html', import.meta.url), '
 const game = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const links = new Map([
   ['astralis', 'astralis-gravity-sandbox'],
-  ['coin-collector', 'coin-collector-103'],
+  ['block-jumper', 'coin-collector-103'],
   ['physarum', 'physarum-slime-mold'],
 ]);
 
@@ -29,11 +29,9 @@ test('the repository still contains the original titled Astralis game', () => {
   assert.match(game, /<title>Astralis \| N-Body Orbital Gravity/);
 });
 
-test('Block Jumper is pending without an interactive element or runtime probe', () => {
-  const pending = card('block-jumper');
-  assert.match(pending, /data-state="pending"/);
-  assert.match(pending, /awaiting the original build/i);
-  assert.doesNotMatch(pending, /<(a|button|input|select|textarea|form)\b/i);
+test('Block Jumper is listed once with the hosted game title', () => {
+  assert.equal((catalog.match(/data-game="block-jumper"/g) ?? []).length, 1);
+  assert.match(card('block-jumper'), /Coin Collector 10\.3/);
   assert.doesNotMatch(catalog, /<script\b/i);
 });
 
@@ -46,7 +44,7 @@ test('the Cloudflare module serves the catalog and stylesheet without a catch-al
   assert.equal(root.status, 200);
   assert.equal(await root.text(), catalog);
   assert.match(worker.fetch(new Request(url + '/styles.css')).headers.get('content-type'), /^text\/css/);
-  assert.equal(worker.fetch(new Request(url + '/games/block-jumper/')).status, 404);
+  assert.equal(worker.fetch(new Request(url + '/not-a-game')).status, 404);
   assert.equal(worker.fetch(new Request(url, { method: 'POST' })).status, 405);
   assert.equal(await worker.fetch(new Request(url, { method: 'HEAD' })).text(), '');
 });
