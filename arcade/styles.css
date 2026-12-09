@@ -409,3 +409,30 @@ a:focus-visible {
     outline: 3px solid Highlight;
   }
 }
+
+.art-coins {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 48%, #43283a, #151b37 66%, #0b1226);
+}
+
+.arcade-coin {
+  position: absolute;
+  width: 3.4rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0.3rem solid #ffcf69;
+  background: radial-gradient(circle at 33% 25%, #ffe2a1, #bd6f21 65%, #854416);
+  box-shadow: inset 0 0 0 0.24rem #f9b44c, 0 0 1.3rem #ffb84845;
+}
+
+.arcade-coin-center { transform: translateY(-0.75rem); }
+.arcade-coin-left { transform: translate(-4.2rem, 1.3rem) scale(0.67); }
+.arcade-coin-right { transform: translate(4.2rem, 1.3rem) scale(0.67); }
+
+.art-physarum {
+  background:
+    repeating-radial-gradient(ellipse at 18% 72%, transparent 0 0.64rem, #8ddfa16b 0.69rem, transparent 0.79rem),
+    repeating-radial-gradient(ellipse at 83% 24%, transparent 0 0.82rem, #b0df7a59 0.87rem, transparent 0.97rem),
+    radial-gradient(ellipse at center, #133e31, #0b1226 74%);
+}

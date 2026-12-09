@@ -6,9 +6,11 @@ A self-contained browser sandbox for exploring softened Newtonian gravity.
 
 ## Orbit Arcade
 
-[`arcade/index.html`](arcade/index.html) is a static catalog page that needs no JavaScript or build step. Its **Play Astralis** link is the relative path `../index.html`, so it works under a subpath and when opened locally from disk. Block Jumper is listed as not playable yet because its original build has not been supplied; it has no Play link.
+[Open Orbit Arcade on Cloudflare](https://orbit-arcade.domsic-family-preview.workers.dev/). The catalog links to the existing Astralis, Coin Collector 10.3, and Physarum deployments. Block Jumper has a pending card while its original build is missing.
 
-To add Block Jumper later, add its original build to this repository (for example under `block-jumper/`), confirm the entry page opens by itself, then replace the pending text in `arcade/index.html` with a plain `<a class="play">` link to that page's relative path (for example `../block-jumper/index.html`). Update `tests/arcade.test.mjs` in the same change. Do not add a placeholder or a runtime availability check.
+To add a game, publish its reviewed build, verify the live page and its title, then add a card and its exact URL to `arcade/index.html`. Keep work-in-progress cards as text until their game is ready. Update `tests/arcade.test.mjs` with the new link.
+
+Run `node --test tests/arcade.test.mjs tests/physics.test.mjs` to check the catalog and Astralis. Run `node tools/build-arcade-worker.mjs` to produce the Cloudflare Worker module. Deploy that module to `orbit-arcade`. The arcade and the individual game Workers are separate releases.
 
 ## Features
 - **Velocity Verlet engine.** Four substeps advance the bodies on each fixed simulation tick.
