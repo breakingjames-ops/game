@@ -345,7 +345,7 @@ try {
   await setPreset('binary');
 
   const layouts = [];
-  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [320, 568], [360, 640], [390, 844],
+  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [568, 320], [480, 320], [440, 320], [320, 568], [360, 640], [390, 844],
     [760, 720], [1100, 720]]; // 760 and 1100 px added for Game #2; each runs with help closed and open below.
   for (const [width, height] of sizes) {
     layouts.push(await layoutAt(width, height));
