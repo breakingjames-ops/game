@@ -136,6 +136,57 @@ try {
     return { bodies: count, fps, width: canvas.width, height: canvas.height };
   })()`);
   await waitFor(state, 'the default binary preset and canvas');
+  const { root: accessRoot } = await send('DOM.getDocument');
+  async function assertPressed(selector, expected) {
+    const observed = await page(`(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      return [button.getAttribute('aria-pressed'), button.classList.contains('active')];
+    })()`);
+    assert.deepEqual(observed, [String(expected), expected], 'Pressed state for ' + selector);
+    const { nodeId } = await send('DOM.querySelector', { nodeId: accessRoot.nodeId, selector });
+    const { nodes: [control] } = await send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+    assert.equal(control.role.value, 'button', 'Accessible role for ' + selector);
+    const pressed = control.properties.find(property => property.name === 'pressed');
+    assert.equal(String(pressed?.value?.value), String(expected), 'Accessible pressed state for ' + selector);
+  }
+  for (const [selector, initial] of [
+    ['#btn-merge', true], ['#btn-shatter', false],
+    ['#btn-grid', true], ['#btn-trails', true], ['#btn-audio', false]
+  ]) await assertPressed(selector, initial);
+  for (const type of ARCHETYPES) {
+    await assertPressed('.archetype-btn[data-type="' + type + '"]', type === 'asteroid');
+  }
+
+  await page("document.querySelector('#btn-shatter').focus()");
+  await enter();
+  await assertPressed('#btn-shatter', true);
+  await assertPressed('#btn-merge', false);
+  await click('#btn-merge');
+  await assertPressed('#btn-merge', true);
+  await assertPressed('#btn-shatter', false);
+  await page("document.querySelector('#btn-grid').focus()");
+  await space();
+  await assertPressed('#btn-grid', false);
+  await space();
+  await assertPressed('#btn-grid', true);
+
+  await click('.archetype-btn[data-type="rocky"] .dot');
+  for (const type of ARCHETYPES) {
+    await assertPressed('.archetype-btn[data-type="' + type + '"]', type === 'rocky');
+  }
+  await page("document.querySelector('.archetype-btn[data-type=asteroid]').focus()");
+  await enter();
+  await assertPressed('.archetype-btn[data-type="asteroid"]', true);
+  await assertPressed('.archetype-btn[data-type="rocky"]', false);
+  for (const [selector, initial] of [
+    ['#btn-grid', true], ['#btn-trails', true], ['#btn-audio', false]
+  ]) {
+    await click(selector);
+    await assertPressed(selector, !initial);
+    await click(selector);
+    await assertPressed(selector, initial);
+  }
+
   await delay(1100);
   const binary = await state();
   assert.equal(binary.bodies, 3);
@@ -291,7 +342,7 @@ try {
     assert.ok(presets[name].after150ms >= 1 && presets[name].after150ms <= expected);
   }
   await setPreset('binary');
-  const buttons = {};
+  const buttons = { accessibility: 'PASS' };
   await click('#btn-pause'); assert.equal(await paused(), true);
   await click('#btn-pause'); assert.equal(await paused(), false); buttons.pause = 'PASS';
   await click('#btn-shatter'); assert.equal(await page('state.collisionMode'), 'shatter');
