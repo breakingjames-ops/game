@@ -307,8 +307,17 @@ try {
     assert.equal(await page('state.selectedArchetype'), type);
   }
   buttons.archetypes = 'PASS';
-  await click('#btn-clear'); assert.equal(await bodyCount(), 0); buttons.clear = 'PASS';
-  await setPreset('binary');
+  const immediateCounts = await page(`(() => {
+    document.querySelector('#btn-clear').click();
+    const stat = document.querySelector('#stat-bodies');
+    const cleared = Number(stat.textContent);
+    const picker = document.querySelector('#preset-select');
+    picker.value = 'binary';
+    picker.dispatchEvent(new Event('change'));
+    return [cleared, Number(stat.textContent)];
+  })()`);
+  assert.deepEqual(immediateCounts, [0, PRESET_COUNTS.binary], 'clear and preset update the visible count before the next frame');
+  buttons.clear = 'PASS';
 
   /* ---- steady frame timing (RAF intervals) and body counts; no thresholds asserted, report only ---- */
   async function sampleFrames(label, setup, ms = 2000) {
@@ -345,7 +354,7 @@ try {
   await setPreset('binary');
 
   const layouts = [];
-  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [320, 568], [360, 640], [390, 844],
+  const sizes = [[1366, 768], [1280, 720], [1280, 800], [1024, 600], [800, 480], [720, 720], [640, 360], [568, 320], [480, 320], [440, 320], [320, 568], [360, 640], [390, 844],
     [760, 720], [1100, 720]]; // 760 and 1100 px added for Game #2; each runs with help closed and open below.
   for (const [width, height] of sizes) {
     layouts.push(await layoutAt(width, height));

@@ -14,6 +14,7 @@
       border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 12px 16px;
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); z-index: 10;
     }
+    .top-panels { display: contents; }
     #top-bar { top: 16px; left: 16px; display: flex; align-items: center; gap: 12px; }
     #stats-bar { top: 16px; right: 16px; font-size: 12px; font-family: monospace; display: flex; gap: 14px; }
     #controls { bottom: 16px; left: 16px; display: flex; flex-direction: column; gap: 10px; width: 280px; }
@@ -71,12 +72,16 @@
     }
 
     /* Short, wider windows (landscape phones, small desktop windows): keep every panel on screen. */
-    @media (max-height: 480px) and (min-width: 481px) {
+    @media (max-height: 480px) and (min-width: 440px) {
       .panel { padding: 6px 10px; }
-      #top-bar { top: 8px; left: 8px; right: 188px; flex-wrap: nowrap; gap: 8px; }
+      .top-panels {
+        position: absolute; top: 8px; left: 8px; right: 8px; z-index: 10;
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px;
+      }
+      #top-bar { position: static; flex-wrap: nowrap; gap: 8px; }
       #top-bar .badge { display: none; }
       #top-bar select { flex: 1 1 auto; min-width: 0; }
-      #stats-bar { top: 8px; left: auto; right: 8px; justify-content: flex-start; gap: 8px; font-size: 11px; }
+      #stats-bar { position: static; justify-content: flex-start; gap: 8px; font-size: 11px; }
       #controls { top: 56px; bottom: auto; left: 8px; right: auto; width: 260px; max-height: calc(100vh - 64px); overflow-y: auto; gap: 6px; }
       #archetypes { bottom: 8px; left: auto; right: 8px; flex-wrap: nowrap; gap: 6px; }
       .archetype-btn { flex: 0 0 auto; min-width: 60px; padding: 6px 8px; }
@@ -88,17 +93,24 @@
   </style>
 </head>
 <body>
-  <div id="top-bar" class="panel">
-    <h1>Astralis</h1>
-    <span class="badge">N-Body Sandbox</span>
-    <select id="preset-select" aria-label="Preset">
-      <option value="binary">Preset: Binary Star Dance</option>
-      <option value="solar">Preset: Inner Solar System</option>
-      <option value="figure8">Preset: Figure-8 Three-Body</option>
-      <option value="accretion">Preset: Black Hole Accretion</option>
-      <option value="chaos">Preset: Chaos Cluster</option>
-    </select>
-    <button id="btn-help" aria-expanded="false" aria-controls="help-panel" aria-label="Controls help" title="Controls help">?</button>
+  <div class="top-panels">
+    <div id="top-bar" class="panel">
+      <h1>Astralis</h1>
+      <span class="badge">N-Body Sandbox</span>
+      <select id="preset-select" aria-label="Preset">
+        <option value="binary">Preset: Binary Star Dance</option>
+        <option value="solar">Preset: Inner Solar System</option>
+        <option value="figure8">Preset: Figure-8 Three-Body</option>
+        <option value="accretion">Preset: Black Hole Accretion</option>
+        <option value="chaos">Preset: Chaos Cluster</option>
+      </select>
+      <button id="btn-help" aria-expanded="false" aria-controls="help-panel" aria-label="Controls help" title="Controls help">?</button>
+    </div>
+    <div id="stats-bar" class="panel">
+      <div>BODIES: <span id="stat-bodies">0</span></div>
+      <div>FPS: <span id="stat-fps">60</span></div>
+      <div>TIME: <span id="stat-time">1.0x</span></div>
+    </div>
   </div>
 
   <div id="help-panel" class="panel" role="region" aria-label="Controls help" hidden>
@@ -110,12 +122,6 @@
       <li><b>Tab</b> moves between controls. <b>Enter</b> or <b>Space</b> presses the focused button.</li>
     </ul>
     <button id="btn-help-close">Close</button>
-  </div>
-
-  <div id="stats-bar" class="panel">
-    <div>BODIES: <span id="stat-bodies">0</span></div>
-    <div>FPS: <span id="stat-fps">60</span></div>
-    <div>TIME: <span id="stat-time">1.0x</span></div>
   </div>
 
   <div id="controls" class="panel">
@@ -204,6 +210,14 @@
     let bodies = [];
     let particles = [];
     let audioCtx = null;
+
+    const bodyCountLabel = document.getElementById("stat-bodies");
+    let displayedBodyCount = null;
+    function syncBodyCount() {
+      if (displayedBodyCount === bodies.length) return;
+      displayedBodyCount = bodies.length;
+      bodyCountLabel.innerText = displayedBodyCount;
+    }
 
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
@@ -764,6 +778,7 @@
           type: state.selectedArchetype,
           trail: []
         });
+        syncBodyCount();
 
         playTone(480, 0.1, "sine");
       }
@@ -815,7 +830,12 @@
 
     document.getElementById("btn-help-close").onclick = () => setHelpOpen(false, true);
 
-    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
+    document.getElementById("btn-clear").onclick = () => {
+      bodies = [];
+      particles = [];
+      accumulatedMs = 0;
+      syncBodyCount();
+    };
 
     document.getElementById("btn-merge").onclick = () => setCollisionMode("merge");
 
@@ -844,6 +864,7 @@
     document.getElementById("preset-select").onchange = (e) => {
       loadPreset(e.target.value);
       accumulatedMs = 0;
+      syncBodyCount();
     };
 
     /* =========================================================================
@@ -876,12 +897,12 @@
         }
       }
 
+      syncBodyCount();
       draw();
 
       frameCount++;
       if (now - fpsTime > 500) {
         document.getElementById("stat-fps").innerText = Math.round((frameCount * 1000) / (now - fpsTime));
-        document.getElementById("stat-bodies").innerText = bodies.length;
         frameCount = 0;
         fpsTime = now;
       }
@@ -890,6 +911,7 @@
     }
 
     loadPreset("binary");
+    syncBodyCount();
     requestAnimationFrame(loop);
   </script>
 </body>
