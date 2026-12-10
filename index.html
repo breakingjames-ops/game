@@ -211,6 +211,14 @@
     let particles = [];
     let audioCtx = null;
 
+    const bodyCountLabel = document.getElementById("stat-bodies");
+    let displayedBodyCount = null;
+    function syncBodyCount() {
+      if (displayedBodyCount === bodies.length) return;
+      displayedBodyCount = bodies.length;
+      bodyCountLabel.innerText = displayedBodyCount;
+    }
+
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
     const hudCanvas = document.getElementById("hud");
@@ -770,6 +778,7 @@
           type: state.selectedArchetype,
           trail: []
         });
+        syncBodyCount();
 
         playTone(480, 0.1, "sine");
       }
@@ -821,7 +830,12 @@
 
     document.getElementById("btn-help-close").onclick = () => setHelpOpen(false, true);
 
-    document.getElementById("btn-clear").onclick = () => { bodies = []; particles = []; accumulatedMs = 0; };
+    document.getElementById("btn-clear").onclick = () => {
+      bodies = [];
+      particles = [];
+      accumulatedMs = 0;
+      syncBodyCount();
+    };
 
     document.getElementById("btn-merge").onclick = () => setCollisionMode("merge");
 
@@ -850,6 +864,7 @@
     document.getElementById("preset-select").onchange = (e) => {
       loadPreset(e.target.value);
       accumulatedMs = 0;
+      syncBodyCount();
     };
 
     /* =========================================================================
@@ -882,12 +897,12 @@
         }
       }
 
+      syncBodyCount();
       draw();
 
       frameCount++;
       if (now - fpsTime > 500) {
         document.getElementById("stat-fps").innerText = Math.round((frameCount * 1000) / (now - fpsTime));
-        document.getElementById("stat-bodies").innerText = bodies.length;
         frameCount = 0;
         fpsTime = now;
       }
@@ -896,6 +911,7 @@
     }
 
     loadPreset("binary");
+    syncBodyCount();
     requestAnimationFrame(loop);
   </script>
 </body>

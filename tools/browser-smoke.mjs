@@ -307,8 +307,17 @@ try {
     assert.equal(await page('state.selectedArchetype'), type);
   }
   buttons.archetypes = 'PASS';
-  await click('#btn-clear'); assert.equal(await bodyCount(), 0); buttons.clear = 'PASS';
-  await setPreset('binary');
+  const immediateCounts = await page(`(() => {
+    document.querySelector('#btn-clear').click();
+    const stat = document.querySelector('#stat-bodies');
+    const cleared = Number(stat.textContent);
+    const picker = document.querySelector('#preset-select');
+    picker.value = 'binary';
+    picker.dispatchEvent(new Event('change'));
+    return [cleared, Number(stat.textContent)];
+  })()`);
+  assert.deepEqual(immediateCounts, [0, PRESET_COUNTS.binary], 'clear and preset update the visible count before the next frame');
+  buttons.clear = 'PASS';
 
   /* ---- steady frame timing (RAF intervals) and body counts; no thresholds asserted, report only ---- */
   async function sampleFrames(label, setup, ms = 2000) {
